@@ -46,7 +46,7 @@ export const shotExtension = (mime: Shot["mime"]): "png" | "jpg" => (mime === "i
 const fieldsOf = <T>(all: { [K in keyof T]-?: true }) => Object.keys(all) as (keyof T & string)[];
 export const KEPT_FIELDS = {
   content: fieldsOf<ProgressContent>({ window: true, headline: true, entries: true, internal: true, difficulties: true, nextSteps: true, usage: true, shots: true, sprint: true, gaps: true, access: true }),
-  entry: fieldsOf<ProgressEntry>({ id: true, issue: true, status: true, title: true, summary: true, deliveredAt: true, subIssues: true, hidden: true, edited: true, sources: true }),
+  entry: fieldsOf<ProgressEntry>({ id: true, issue: true, status: true, title: true, summary: true, deliveredAt: true, subIssues: true, hidden: true, edited: true, noScreen: true, sources: true }),
   usage: fieldsOf<UsageModel>({ scope: true, products: true, window: true, generatedAt: true, label: true, method: true, totals: true, byModel: true, favoriteModel: true, peakHour: true, days: true, notes: true }),
   totals: fieldsOf<UsageModel["totals"]>({ sessions: true, messages: true, humanPrompts: true, activeDays: true, tokens: true }),
   byModel: fieldsOf<UsageModel["byModel"][number]>({ input: true, output: true, cacheRead: true, cacheWrite: true, model: true, messages: true }),
@@ -227,6 +227,7 @@ function entry(value: unknown, path: string): ProgressEntry {
     subIssues: subIssues ? { total, done } : null,
     hidden: flag(e.hidden, `${path}.hidden`, false),
     edited: flag(e.edited, `${path}.edited`, false),
+    noScreen: flag(e.noScreen, `${path}.noScreen`, false),
     sources: (e.sources === undefined ? [] : list(e.sources, `${path}.sources`, 20)).map((s, i) => {
       if (typeof s !== "string" || !SOURCE_LINK.test(s)) return refuse(`${path}.sources[${i}]`, "esperado um link https do GitHub");
       return s;
@@ -386,7 +387,7 @@ function gap(value: unknown, path: string): CoverageGap {
 function sprintBlock(value: unknown, path: string): SprintBlock {
   const b = record(value, path);
   const seen = new Set<number>();
-  const epics = list(b.epics, `${path}.epics`, 30).map((v, i) => {
+  const epics = list(b.epics, `${path}.epics`, 80).map((v, i) => {
     const at = `${path}.epics[${i}]`;
     const c = record(v, at);
     const issue = whole(c.issue, `${at}.issue`, 1e7);
@@ -418,7 +419,7 @@ function sprintBlock(value: unknown, path: string): SprintBlock {
 
 function content(value: unknown, path: string): ProgressContent {
   const c = record(value, path);
-  const entries = list(c.entries, `${path}.entries`, 100).map((e, i) => entry(e, `${path}.entries[${i}]`));
+  const entries = list(c.entries, `${path}.entries`, 150).map((e, i) => entry(e, `${path}.entries[${i}]`));
   ids(entries.map((e) => e.id), `${path}.entries`);
   const internal = record(c.internal, `${path}.internal`);
   const difficultyRows = list(c.difficulties, `${path}.difficulties`, 20).map((d, i) => {
@@ -453,9 +454,10 @@ function content(value: unknown, path: string): ProgressContent {
   const issues = new Set(entries.map((e) => e.issue));
   const shots = c.shots === undefined ? [] : list(c.shots, `${path}.shots`, MAX_SHOTS).map((s, i) => shot(s, `${path}.shots[${i}]`, issues));
   ids(shots.map((s) => s.id), `${path}.shots`);
-  // Every delivery on show that has something to show (anything but "próximo") comes with its own print.
+  // Every delivery on show that has something to show (anything but "próximo") comes with its own print,
+  // unless the writer marked it as having no screen to show (back end, tests, process).
   const shown = new Set(shots.map((s) => s.issue));
-  const missing = entries.filter((e) => !e.hidden && e.status !== "proximo" && !shown.has(e.issue)).map((e) => `#${e.issue}`);
+  const missing = entries.filter((e) => !e.hidden && !e.noScreen && e.status !== "proximo" && !shown.has(e.issue)).map((e) => `#${e.issue}`);
   if (missing.length > 0) refuse(`${path}.shots`, `falta print destas entregas: ${missing.join(", ")}`);
   if (c.shots !== undefined) result.shots = shots;
   if (c.sprint !== undefined) result.sprint = sprintBlock(c.sprint, `${path}.sprint`);

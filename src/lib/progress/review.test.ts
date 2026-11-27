@@ -38,7 +38,7 @@ const content: ProgressContent = {
       deliveredAt: null,
       subIssues: null,
       hidden: false,
-      edited: false,
+      edited: false, noScreen: false,
       sources: [],
     },
   ],

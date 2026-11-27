@@ -23,7 +23,7 @@ const entry = (id: string, over: Partial<ProgressEntry> = {}): ProgressEntry => 
   deliveredAt: null,
   subIssues: null,
   hidden: false,
-  edited: false,
+  edited: false, noScreen: false,
   sources: [],
   ...over,
 });

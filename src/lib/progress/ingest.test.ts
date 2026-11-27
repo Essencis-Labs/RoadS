@@ -24,7 +24,7 @@ function content(headline = "Duas entregas de exemplo foram concluídas.", windo
         deliveredAt: "2026-03-03T15:00:00-03:00",
         subIssues: null,
         hidden: false,
-        edited: false,
+        edited: false, noScreen: false,
         sources: [],
       },
     ],

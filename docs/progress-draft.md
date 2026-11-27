@@ -35,6 +35,8 @@ Um JSON, gravado onde o Frontlights pedir (`{draft}`):
 - `headline`: a frase de abertura (até 400 caracteres). Obrigatória.
 - `entries`: um item por entrega **visível** nos fatos, identificada pelo número da issue. Falta de texto
   para uma entrega visível, ou texto para uma issue que não está nos fatos, recusa a montagem e diz o número.
+  - `noScreen` é opcional: `true` diz que a entrega não tem tela para mostrar (servidor, testes, processo), e
+    então ela não precisa de print. Sem ele, a regra dos prints abaixo vale.
   - `hidden` é opcional: `true` esconde a entrega do e-mail, `false` mostra uma que o coletor escondeu. O
     coletor esconde sozinho o que foi entregue antes do período e o que é interno; uma entrega escondida
     pode ficar sem texto.
@@ -106,7 +108,8 @@ sobrescrito por um novo envio.
 
 ## Prints
 
-Cada entrega que aparece no e-mail e não está em **Próximo** precisa de **pelo menos um print** que a mostre.
+Cada entrega que aparece no e-mail e não está em **Próximo** precisa de **pelo menos um print** que a mostre,
+a menos que o arquivo de textos a marque com `noScreen: true` (não há tela para mostrar).
 Quando não há uma tela do produto para mostrar, vale uma imagem do que mudou: um trecho de código, uma tabela
 do banco, um diagrama. Sem esse print, a montagem é recusada e a mensagem diz o número da issue que falta (o
 plugin confere antes, e o RoadS confere de novo ao receber).

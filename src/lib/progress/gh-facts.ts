@@ -575,7 +575,7 @@ export function buildFacts(input: FactsInput): ProgressFacts {
 
     const closedAt = issue.state === "closed" ? issue.closedAt : null;
     const subIssues = parts.total > 0 ? { total: parts.total, done: parts.done } : null;
-    const decision = classifyEntry({
+    const classified = classifyEntry({
       windowEnd: input.window.end,
       closedAt,
       board: { atEnd, now },
@@ -586,6 +586,16 @@ export function buildFacts(input: FactsInput): ProgressFacts {
       subIssues: stepsOf(issue.number, family),
       closedParts: partDates,
     });
+    // An issue closed as completed inside the window, with nothing of its own left open, is a delivery of the
+    // window: that closure is when the team says the work is done, whatever branch its PRs went to and
+    // whether or not a PR title links back to it.
+    const closedInWindow = issue.stateReason === "completed" && inWindow(closedAt) && parts.done >= parts.total;
+    const decision =
+      closedInWindow && classified?.status !== "concluido"
+        ? { ...(classified ?? { delivery: null, deliveredDay: null }), status: "concluido" as const, reason: "closed_in_window" as const, deliveredAt: toSaoPauloIso(closedAt!) }
+        : closedInWindow && classified && !classified.deliveredAt
+          ? { ...classified, deliveredAt: toSaoPauloIso(closedAt!) }
+          : classified;
     if (!decision) {
       ignored.backlog++;
       continue;
@@ -602,7 +612,8 @@ export function buildFacts(input: FactsInput): ProgressFacts {
       .sort((a, b) => a - b)
       .at(-1);
     let hiddenReason: string | null = null;
-    if (decision.delivery && Date.parse(decision.delivery.mergedAt ?? "") < start) hiddenReason = "entregue antes da janela";
+    if (closedInWindow) hiddenReason = null;
+    else if (decision.delivery && Date.parse(decision.delivery.mergedAt ?? "") < start) hiddenReason = "entregue antes da janela";
     else if (closedAt && lastMerge !== undefined && lastMerge < start) hiddenReason = "entregue antes da janela (em outra branch)";
     else if (decision.reason === "closed_without_pr") hiddenReason = "fechada sem PR no GitHub: nada foi entregue por código";
 

@@ -39,6 +39,7 @@ function validBody(): Body {
           subIssues: { total: 3, done: 3 },
           hidden: false,
           edited: false,
+          noScreen: false,
           sources: [LINK],
         },
         {
@@ -51,6 +52,7 @@ function validBody(): Body {
           subIssues: null,
           hidden: false,
           edited: false,
+          noScreen: false,
           sources: [],
         },
       ],
@@ -271,6 +273,10 @@ test("every delivery on show that is not 'próximo' needs a print of its own, an
   // A hidden delivery, or one that is only "próximo", needs none.
   assert.equal(parseBent((b) => { b.content.shots!.splice(1, 1); b.content.entries[1].hidden = true; }).ok, true);
   assert.equal(parseBent((b) => { b.content.shots!.splice(1, 1); b.content.entries[1].status = "proximo"; }).ok, true);
+  // A delivery marked as having no screen to show needs none either; the mark alone is not a print.
+  assert.equal(parseBent((b) => { b.content.shots!.splice(1, 1); b.content.entries[1].noScreen = true; }).ok, true);
+  refused((b) => { b.content.shots!.splice(1, 1); b.content.entries[0].noScreen = true; }, /#102/);
+  refused((b) => (b.content.entries[0].noScreen = unsafe("sim")), /content\.entries\[0\]\.noScreen/);
   // A general print (no delivery) is fine, on top of the required ones.
   assert.equal(parseBent((b) => b.content.shots!.push({ id: "shot-3", caption: "Visão geral", mime: "image/png", path: `${"b".repeat(64)}.png` })).ok, true);
   // A print that names a delivery the report does not have, or not a whole issue number, is refused.
@@ -464,7 +470,7 @@ test("the usage section is for GeoCloud and keeps its numbers whole", () => {
 test("what a collector may leave out gets its default", () => {
   const r = parseBent((b) => {
     const entry = b.content.entries[0] as unknown as Record<string, unknown>;
-    for (const key of ["deliveredAt", "subIssues", "hidden", "edited", "sources"]) delete entry[key];
+    for (const key of ["deliveredAt", "subIssues", "hidden", "edited", "noScreen", "sources"]) delete entry[key];
     // Without prints, only deliveries that are still "próximo" may be on show.
     delete b.content.shots;
     b.content.entries.forEach((e) => (e.status = "proximo"));
@@ -483,6 +489,7 @@ test("what a collector may leave out gets its default", () => {
       subIssues: null,
       hidden: false,
       edited: false,
+      noScreen: false,
       sources: [],
     });
     assert.ok(!("shots" in r.content) && !("gaps" in r.content) && !("notes" in r.content.usage));
@@ -525,4 +532,15 @@ test("a bad sprint block is refused naming its field, never the value", () => {
   const long = parseBent((b) => (b.content.sprint!.epics[0].title = SENTINEL.repeat(40)));
   assert.equal(long.ok, false);
   if (!long.ok) assert.ok(!long.error.includes(SENTINEL));
+});
+
+test("a week can carry up to 150 deliveries and 80 sprint covers", () => {
+  const entries = (n: number) => (b: Body) =>
+    (b.content.entries = Array.from({ length: n }, (_, i) => ({ ...b.content.entries[0], id: `gc-${i + 1}`, issue: i + 1, hidden: true })));
+  assert.equal(parseBent(entries(150)).ok, true);
+  refused(entries(151), /content\.entries/);
+  const covers = (n: number) => (b: Body) =>
+    (b.content.sprint!.epics = Array.from({ length: n }, (_, i) => ({ ...b.content.sprint!.epics[0], issue: 9000 + i })));
+  assert.equal(parseBent(covers(80)).ok, true);
+  refused(covers(81), /content\.sprint\.epics/);
 });

@@ -69,6 +69,7 @@ export function assembleDraft({ texts, facts, usage, access }: AssembleInput): A
       subIssues: f.subIssues ?? null,
       hidden,
       edited: false,
+      noScreen: text?.noScreen === true,
       sources: list(f.sources).slice(0, MAX_SOURCES),
     });
   }

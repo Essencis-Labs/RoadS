@@ -54,6 +54,7 @@ export type StatusReason =
   | "merged_awaiting_confirmation"
   | "pr_open"
   | "closed_without_pr"
+  | "closed_in_window"
   | "blocked"
   | "children_pending"
   | "work_in_progress"

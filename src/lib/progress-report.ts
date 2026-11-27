@@ -158,6 +158,7 @@ export type ProgressEntry = {
   subIssues: { total: number; done: number } | null;
   hidden: boolean;
   edited: boolean;
+  noScreen: boolean; // nothing on screen to show (back end, tests, process): needs no print
   sources: string[]; // issue and PR links, for the team, never printed in the e-mail body
 };
 

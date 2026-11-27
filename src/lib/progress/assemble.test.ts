@@ -154,7 +154,7 @@ test("the parts of a delivery travel to the draft, and the slices stay in the fa
   assert.deepEqual(content.entries[0].subIssues, { total: 8, done: 5 });
   for (const e of content.entries) {
     assert.equal("slices" in e, false);
-    assert.deepEqual(Object.keys(e).sort(), ["deliveredAt", "edited", "hidden", "id", "issue", "sources", "status", "subIssues", "summary", "title"]);
+    assert.deepEqual(Object.keys(e).sort(), ["deliveredAt", "edited", "hidden", "id", "issue", "noScreen", "sources", "status", "subIssues", "summary", "title"]);
   }
   assert.ok(!JSON.stringify(content).includes(SLICE_TITLE) && !JSON.stringify(content).includes("bloqueada de exemplo"));
   // What the server runs on the push takes it as it is.
@@ -192,4 +192,15 @@ test("facts without a sprint block (older ones) give a draft without one, and a 
   const r = assembleDraft(input({ facts: withSprint([cover(900)]), texts: texts({ sprint: [{ issue: 900, summary: "Certa." }, { issue: 777, summary: "Errada." }] }) }));
   assert.equal(r.ok, false);
   if (!r.ok) assert.match(r.error, /#777 /);
+});
+
+test("a text may mark a delivery as having no screen to show, and only a real true counts", () => {
+  const r = assembleDraft(input({ texts: texts({ entries: [
+    { issue: 1, title: "Entrega de exemplo um", summary: "Frase de exemplo sobre a primeira entrega.", noScreen: true },
+    { issue: 2, title: "Entrega de exemplo dois", summary: "Frase de exemplo sobre a segunda entrega.", noScreen: "sim" },
+  ] }) }));
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  const entries = (r.content as ProgressContent).entries;
+  assert.deepEqual(entries.map((e) => [e.issue, e.noScreen]), [[1, true], [2, false], [3, false]]);
 });

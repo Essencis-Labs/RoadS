@@ -406,15 +406,14 @@ test("an issue with many PRs keeps at most 20 sources, the issue and the deliver
   assert.equal(new Set(entry.sources).size, entry.sources.length);
 });
 
-test("a merge at 23:30 in São Paulo the day before the window is not a delivery of the window", () => {
+test("a merge at 23:30 in São Paulo the day before the window keeps its date, and the closure inside the window shows it", () => {
   const before = facts({
     issues: [issue(600, { state: "closed", stateReason: "completed", closedAt: "2026-03-09T10:00:00-03:00" })],
     prs: [pr(1600, { title: "Entrega (#600)", createdAt: "2026-03-08T20:00:00-03:00", firstCommitAt: "2026-03-08T19:00:00-03:00", mergedAt: "2026-03-09T02:30:00Z", closedAt: "2026-03-09T02:30:00Z" })], // 08/03 23:30 in São Paulo
     projectItems: [board(600, "Done")],
   });
   assert.equal(before.entries[0].deliveredAt, "2026-03-08T23:30:00-03:00");
-  assert.equal(before.entries[0].hidden, true);
-  assert.match(before.entries[0].hiddenReason ?? "", /antes da janela/);
+  assert.equal(before.entries[0].hidden, false); // closed as completed inside the window: a delivery of the week
 
   const inside = facts({
     issues: [issue(601, { state: "closed", stateReason: "completed", closedAt: "2026-03-10T10:00:00-03:00" })],
@@ -439,16 +438,17 @@ test("an issue already delivered and closed before the window is left out even i
   assert.equal(out.ignored.settled, 1);
 });
 
-test("an issue closed in the window but delivered before it is kept as a hidden suggestion", () => {
+test("an issue closed in the window but merged before it is a visible delivery of the window", () => {
   const out = facts({
     issues: [issue(710, { createdAt: "2026-03-05T09:00:00-03:00", state: "closed", stateReason: "completed", closedAt: "2026-03-09T09:00:00-03:00" })],
     prs: [pr(1710, { title: "Entrega (#710)", createdAt: "2026-03-06T09:00:00-03:00", firstCommitAt: "2026-03-06T08:00:00-03:00", mergedAt: "2026-03-06T10:00:00-03:00", closedAt: "2026-03-06T10:00:00-03:00" })],
     projectItems: [board(710, "Done")],
   });
   assert.equal(out.entries.length, 1);
-  assert.equal(out.entries[0].hidden, true);
+  assert.equal(out.entries[0].hidden, false);
+  assert.equal(out.entries[0].status, "concluido");
   assert.equal(out.entries[0].deliveredAt, "2026-03-06T10:00:00-03:00");
-  assert.equal(out.internal.count, 0); // hidden for context, not an "internal adjustment"
+  assert.equal(out.internal.count, 0);
 });
 
 test("issues created in one go with nobody assigned are planning, not progress", () => {
@@ -576,7 +576,7 @@ test("a board item on Development with no code at all is a cover with its one pa
   assert.equal(out.ignored.covers, 1);
 });
 
-test("issues only sitting in the backlog, and closed ones with no work, are handled without noise", () => {
+test("issues only sitting in the backlog are ignored, and one closed as completed in the window is a delivery", () => {
   const out = facts({
     issues: [
       issue(1500, { assignees: [] }),
@@ -586,8 +586,7 @@ test("issues only sitting in the backlog, and closed ones with no work, are hand
     projectItems: [board(1500, "Open"), board(1501, "Done"), board(1502, "Done")],
   });
   assert.equal(out.ignored.backlog, 1);
-  assert.deepEqual(out.entries.map((e) => [e.issue, e.hidden]), [[1501, true]]);
-  assert.match(out.entries[0].hiddenReason ?? "", /sem PR/);
+  assert.deepEqual(out.entries.map((e) => [e.issue, e.hidden, e.status]), [[1501, false, "concluido"]]);
   assert.deepEqual(out.internal.items.map((i) => i.ref), ["#1502"]);
 });
 
@@ -943,14 +942,14 @@ test("the git work of a window cut at instants starts at the start and stops bef
   assert.ok(byDays.gitWork.some((w) => w.ref === "commit ddddddd"));
 });
 
-test("a delivery merged before the start instant and closed after it is hidden as delivered before the window", () => {
+test("a delivery merged before the start instant and closed after it is a delivery of the window", () => {
   const merged = "2026-03-09T19:00:00-03:00"; // before the 20:05 start
   const out = facts({
     window: CUT,
     issues: [issue(4100, { createdAt: "2026-03-08T09:00:00-03:00", ...closedIn("2026-03-09T21:00:00-03:00") })],
     prs: [pr(5100, { title: "Entrega (#4100)", createdAt: "2026-03-08T10:00:00-03:00", firstCommitAt: "2026-03-08T09:30:00-03:00", closedAt: merged, mergedAt: merged })],
   });
-  assert.deepEqual(out.entries.map((e) => [e.issue, e.hidden, e.hiddenReason]), [[4100, true, "entregue antes da janela"]]);
+  assert.deepEqual(out.entries.map((e) => [e.issue, e.hidden, e.hiddenReason]), [[4100, false, null]]);
   // Read by whole days, the same merge is inside the window and the delivery shows.
   const byDays = facts({
     window: DAYS_OF_CUT,
@@ -1101,4 +1100,24 @@ test("a delivery concluded with boxes still open says so in its evidence, and co
   assert.equal(e?.status, "concluido");
   assert.deepEqual(e?.subIssues, { total: 3, done: 1 });
   assert.ok(e?.evidence.includes("Concluída com 2 caixas dos critérios de aceitação ainda abertas"), e?.evidence.join(" | "));
+});
+test("an issue closed as completed in the window is a visible delivery, even when its PR went to another branch or is not linked", () => {
+  const out = facts({
+    issues: [
+      issue(800, { state: "closed", stateReason: "completed", closedAt: "2026-03-10T15:00:00-03:00" }),
+      issue(801, { state: "closed", stateReason: "completed", closedAt: "2026-03-10T16:00:00-03:00" }),
+      issue(802, { state: "closed", stateReason: "not_planned", closedAt: "2026-03-10T16:00:00-03:00" }),
+    ],
+    // 800: merged into a development branch before the window opened, closed inside it.
+    prs: [pr(1800, { base: "development", createdAt: "2026-03-07T10:00:00-03:00", mergedAt: "2026-03-08T11:00:00-03:00", closedAt: "2026-03-08T11:00:00-03:00" })],
+    // 801: no PR the collector can link (the title carries no reference).
+    projectItems: [board(800, "Done"), board(801, "Done"), board(802, "Done")],
+  });
+  const of = (n: number) => out.entries.find((e) => e.issue === n);
+  for (const n of [800, 801]) {
+    assert.equal(of(n)?.status, "concluido", `#${n}`);
+    assert.equal(of(n)?.hidden, false, `#${n}`);
+  }
+  assert.equal(of(800)?.deliveredAt, "2026-03-10T15:00:00-03:00");
+  assert.notEqual(of(802)?.hidden, false);
 });

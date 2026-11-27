@@ -26,7 +26,7 @@ export function entry(n: number, status: EntryStatus, patch: Partial<ProgressEnt
     deliveredAt: status === "concluido" ? `${FIRST_DAY}T15:00:00-03:00` : null,
     subIssues: null,
     hidden: false,
-    edited: false,
+    edited: false, noScreen: false,
     // Links for the team only: the e-mail must never print them.
     sources: [`https://example.invalid/issues/${n}`, `https://example.invalid/pull/${n}`],
     ...patch,

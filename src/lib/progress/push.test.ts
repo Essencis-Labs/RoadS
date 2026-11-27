@@ -16,8 +16,8 @@ const draft = (): ProgressContent => ({
   headline: "Frase de abertura de exemplo, que não pode aparecer no resumo da simulação.",
   entries: [
     // Nothing on show needs a print here ("próximo", and a hidden one); the print tests use `delivered()`.
-    { id: "gc-101", issue: 101, status: "proximo", title: "Título de exemplo A", summary: "Resumo de exemplo A.", deliveredAt: null, subIssues: null, hidden: false, edited: false, sources: [] },
-    { id: "gc-102", issue: 102, status: "em_andamento", title: "Título de exemplo B", summary: "Resumo de exemplo B.", deliveredAt: null, subIssues: null, hidden: true, edited: false, sources: [] },
+    { id: "gc-101", issue: 101, status: "proximo", title: "Título de exemplo A", summary: "Resumo de exemplo A.", deliveredAt: null, subIssues: null, hidden: false, edited: false, noScreen: false, sources: [] },
+    { id: "gc-102", issue: 102, status: "em_andamento", title: "Título de exemplo B", summary: "Resumo de exemplo B.", deliveredAt: null, subIssues: null, hidden: true, edited: false, noScreen: false, sources: [] },
   ],
   internal: { count: 0, text: "" },
   difficulties: [],
