@@ -11,6 +11,10 @@ import type {
   CountMethod,
   CoverageGap,
   DayUsage,
+  FrontDay,
+  MachineFront,
+  PlatformFront,
+  UsageFronts,
   EntryStatus,
   ProgressContent,
   ProgressEntry,
@@ -47,7 +51,7 @@ const fieldsOf = <T>(all: { [K in keyof T]-?: true }) => Object.keys(all) as (ke
 export const KEPT_FIELDS = {
   content: fieldsOf<ProgressContent>({ window: true, headline: true, entries: true, internal: true, difficulties: true, nextSteps: true, usage: true, shots: true, sprint: true, gaps: true, access: true }),
   entry: fieldsOf<ProgressEntry>({ id: true, issue: true, status: true, title: true, summary: true, deliveredAt: true, subIssues: true, hidden: true, edited: true, noScreen: true, sources: true }),
-  usage: fieldsOf<UsageModel>({ scope: true, products: true, window: true, generatedAt: true, label: true, method: true, totals: true, byModel: true, favoriteModel: true, peakHour: true, days: true, notes: true }),
+  usage: fieldsOf<UsageModel>({ scope: true, products: true, window: true, generatedAt: true, label: true, method: true, totals: true, byModel: true, favoriteModel: true, peakHour: true, days: true, notes: true, fronts: true }),
   totals: fieldsOf<UsageModel["totals"]>({ sessions: true, messages: true, humanPrompts: true, activeDays: true, tokens: true }),
   byModel: fieldsOf<UsageModel["byModel"][number]>({ input: true, output: true, cacheRead: true, cacheWrite: true, model: true, messages: true }),
   day: fieldsOf<DayUsage>({ date: true, sessions: true, firstPromptAt: true, lastPromptAt: true, messages: true, humanPrompts: true, tokens: true, otherMethodTokens: true, hourly: true }),
@@ -307,7 +311,60 @@ function usage(value: unknown, path: string): UsageModel {
       return { date: calendarDay(note.date, `${path}.notes[${i}].date`), text: text(note.text, `${path}.notes[${i}].text`, 400, true) };
     });
   }
+  if (u.fronts !== undefined) model.fronts = usageFronts(u.fronts, `${path}.fronts`);
   return model;
+}
+
+function frontDay(value: unknown, path: string): FrontDay {
+  const d = record(value, path);
+  const hourly = list(d.hourly, `${path}.hourly`, 24).map((h, i) => whole(h, `${path}.hourly[${i}]`));
+  if (hourly.length !== 24) refuse(`${path}.hourly`, "esperadas 24 horas");
+  return {
+    date: calendarDay(d.date, `${path}.date`),
+    messages: whole(d.messages, `${path}.messages`),
+    agentMinutes: whole(d.agentMinutes, `${path}.agentMinutes`),
+    firstPromptAt: nullableInstant(d.firstPromptAt, `${path}.firstPromptAt`),
+    lastPromptAt: nullableInstant(d.lastPromptAt, `${path}.lastPromptAt`),
+    hourly,
+  };
+}
+
+function usageFronts(value: unknown, path: string): UsageFronts {
+  const f = record(value, path);
+  const machines = list(f.machines, `${path}.machines`, 6).map((m, i): MachineFront => {
+    const at = `${path}.machines[${i}]`;
+    const row = record(m, at);
+    const tokens = record(row.tokens, `${at}.tokens`);
+    return {
+      name: text(row.name, `${at}.name`, 60, true),
+      sessions: whole(row.sessions, `${at}.sessions`),
+      subagents: whole(row.subagents, `${at}.subagents`),
+      requests: whole(row.requests, `${at}.requests`),
+      messages: whole(row.messages, `${at}.messages`),
+      tokens: { input: whole(tokens.input, `${at}.tokens.input`), output: whole(tokens.output, `${at}.tokens.output`) },
+      agentMinutes: whole(row.agentMinutes, `${at}.agentMinutes`),
+      models: list(row.models, `${at}.models`, 10).map((x, k) => {
+        const mm = record(x, `${at}.models[${k}]`);
+        return { model: text(mm.model, `${at}.models[${k}].model`, 80, true), requests: whole(mm.requests, `${at}.models[${k}].requests`) };
+      }),
+      days: list(row.days, `${at}.days`, 62).map((d, k) => frontDay(d, `${at}.days[${k}]`)),
+    };
+  });
+  const platforms = list(f.platforms, `${path}.platforms`, 6).map((p, i): PlatformFront => {
+    const at = `${path}.platforms[${i}]`;
+    const row = record(p, at);
+    const tile = record(row.tile, `${at}.tile`);
+    return {
+      name: text(row.name, `${at}.name`, 60, true),
+      readAt: calendarDay(row.readAt, `${at}.readAt`),
+      tile: { value: text(tile.value, `${at}.tile.value`, 40, true), caption: text(tile.caption, `${at}.tile.caption`, 120, true) },
+      items: list(row.items, `${at}.items`, 20).map((x, k) => {
+        const it = record(x, `${at}.items[${k}]`);
+        return { label: text(it.label, `${at}.items[${k}].label`, 60, true), value: text(it.value, `${at}.items[${k}].value`, 200, true) };
+      }),
+    };
+  });
+  return { machines, platforms };
 }
 
 const ACCOUNT = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;

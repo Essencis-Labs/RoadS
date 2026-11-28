@@ -84,6 +84,38 @@ function validBody(): Body {
           },
         ],
         notes: [{ date: "2026-03-02", text: "Parte do trabalho de exemplo foi feita fora do computador." }],
+        fronts: {
+          machines: [
+            {
+              name: "Computador A",
+              sessions: 2,
+              subagents: 5,
+              requests: 300,
+              messages: 320,
+              tokens: { input: 1000, output: 50000 },
+              agentMinutes: 600,
+              models: [{ model: "Opus 5.5", requests: 280 }, { model: "Sonnet 5.5", requests: 20 }],
+              days: [
+                {
+                  date: "2026-03-02",
+                  messages: 320,
+                  agentMinutes: 600,
+                  firstPromptAt: "2026-03-02T09:00:00-03:00",
+                  lastPromptAt: "2026-03-02T18:00:00-03:00",
+                  hourly: Array.from({ length: 24 }, (_, h) => (h >= 9 && h <= 18 ? 32 : 0)),
+                },
+              ],
+            },
+          ],
+          platforms: [
+            {
+              name: "Plataforma B",
+              readAt: "2026-03-04",
+              tile: { value: "1.000", caption: "requisições em 14 dias" },
+              items: [{ label: "Gasto no mês", value: "USD 100,00" }, { label: "Nuvem", value: "10 de 50 horas no mês" }],
+            },
+          ],
+        },
       },
       // One print per delivery that is not "próximo": one already in the storage bucket, one inline (older form).
       shots: [
@@ -543,4 +575,27 @@ test("a week can carry up to 150 deliveries and 80 sprint covers", () => {
     (b.content.sprint!.epics = Array.from({ length: n }, (_, i) => ({ ...b.content.sprint!.epics[0], issue: 9000 + i })));
   assert.equal(parseBent(covers(80)).ok, true);
   refused(covers(81), /content\.sprint\.epics/);
+});
+
+test("the usage fronts (machines measured minute by minute, platforms read from their page) come back as sent", () => {
+  const r = parseDraft(validBody());
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  const fronts = r.content.usage.fronts!;
+  assert.equal(fronts.machines[0].agentMinutes, 600);
+  assert.equal(fronts.machines[0].days[0].hourly.length, 24);
+  assert.deepEqual(fronts.platforms[0].items[1], { label: "Nuvem", value: "10 de 50 horas no mês" });
+  // A report without fronts (every one sent before this field) is still valid.
+  assert.equal(parseBent((b) => delete b.content.usage.fronts).ok, true);
+});
+
+test("a front with a broken number, a day outside the format or too many items is refused, naming the field", () => {
+  refused((b) => (b.content.usage.fronts!.machines[0].agentMinutes = -1), /fronts\.machines\[0\]\.agentMinutes/);
+  refused((b) => (b.content.usage.fronts!.machines[0].tokens.output = unsafe("muito")), /fronts\.machines\[0\]\.tokens\.output/);
+  refused((b) => (b.content.usage.fronts!.machines[0].days[0].hourly = [1, 2, 3]), /fronts\.machines\[0\]\.days\[0\]\.hourly/);
+  refused((b) => (b.content.usage.fronts!.machines[0].days[0].date = "02/03/2026"), /fronts\.machines\[0\]\.days\[0\]\.date/);
+  refused((b) => (b.content.usage.fronts!.machines[0].name = ""), /fronts\.machines\[0\]\.name/);
+  refused((b) => (b.content.usage.fronts!.platforms[0].readAt = "ontem"), /fronts\.platforms\[0\]\.readAt/);
+  refused((b) => (b.content.usage.fronts!.platforms[0].items = Array.from({ length: 21 }, () => ({ label: "x", value: "y" }))), /fronts\.platforms\[0\]\.items/);
+  refused((b) => (b.content.usage.fronts!.machines = Array.from({ length: 7 }, () => b.content.usage.fronts!.machines[0])), /fronts\.machines/);
 });

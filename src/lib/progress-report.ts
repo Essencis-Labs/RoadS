@@ -92,6 +92,43 @@ export type DayUsage = {
  */
 export type CountMethod = "real" | "stats";
 
+/** One day of a front measured from its own transcripts (São Paulo time). */
+export type FrontDay = {
+  date: string; // YYYY-MM-DD
+  messages: number;
+  /** Minutes of agent work: each agent (session or subagent) counts its own active minutes, so parallel agents add up. */
+  agentMinutes: number;
+  firstPromptAt: string | null;
+  lastPromptAt: string | null;
+  hourly: number[]; // 24 buckets of messages
+};
+
+/**
+ * A computer whose Claude Code transcripts were measured for the report's product only. An agent is active
+ * between two of its messages at most 5 minutes apart; a long silent run counts as idle, so hours are a floor.
+ */
+export type MachineFront = {
+  name: string;
+  sessions: number;
+  subagents: number;
+  requests: number;
+  messages: number;
+  tokens: { input: number; output: number };
+  agentMinutes: number;
+  models: { model: string; requests: number }[];
+  days: FrontDay[];
+};
+
+/** A platform that gives no minute-by-minute activity: what its page showed, as read, on `readAt`. */
+export type PlatformFront = {
+  name: string;
+  readAt: string; // YYYY-MM-DD
+  tile: { value: string; caption: string };
+  items: { label: string; value: string }[];
+};
+
+export type UsageFronts = { machines: MachineFront[]; platforms: PlatformFront[] };
+
 export type UsageModel = {
   /** Which work the usage counts. The issues of a report are always the product's; the usage may span several projects. */
   scope: string;
@@ -109,6 +146,8 @@ export type UsageModel = {
   days: DayUsage[];
   /** Caveats about what could not be measured, e.g. work done only from the phone in the cloud. */
   notes?: { date: string; text: string }[];
+  /** The fronts the product's AI work ran on (computers and platforms). Absent in reports sent before it existed. */
+  fronts?: UsageFronts;
 };
 
 /** Git work (commit or merged PR) that no Claude message sits near: something is not being measured. */
