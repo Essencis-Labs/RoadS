@@ -21,7 +21,9 @@ import {
   windowDays,
   type VisualNode,
 } from "./visual.ts";
-import { entry, hourly, sampleContent, usageFor } from "./visual-fixture.ts";
+import { createHash } from "node:crypto";
+import type { ProgressContent, UsageModel } from "../progress-report.ts";
+import { entry, frontsFor, hourly, sampleContent, usageFor } from "./visual-fixture.ts";
 import { loadImageResponse, loadVisualFonts } from "./visual-node.ts";
 
 /* ---------- numbers: pt-BR commas, with the k / M / B suffixes of the Claude /stats panel ---------- */
@@ -491,4 +493,119 @@ test("with several projects the picture still has no model names, in the text or
   const content = withProducts(["Alpha", "Beta"]);
   assert.doesNotMatch(texts(buildVisual(content).tree).join(" | "), /Modelos|Modelo favorito|Opus|Sonnet|Haiku/i);
   assert.doesNotMatch(visualAlt(content), /modelo|Opus|Sonnet|Haiku/i);
+});
+
+/* ---------- the fronts: computers measured minute by minute, platforms read from their page ---------- */
+
+const withFronts = (days = 2, fronts = frontsFor(days), patch: Partial<UsageModel> = {}) =>
+  sampleContent(days, { usage: usageFor(days, { label: "Exemplo - Uso de IA", fronts, ...patch }) });
+
+const digest = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 16);
+
+test("a report without fronts draws exactly what it drew before (tree, height and alt)", () => {
+  // Hashes of the drawing as it was before the fronts existed. Old reports were sent with this picture;
+  // if one of these moves on purpose, the old look changed and every sent report changes with it.
+  const before: [ProgressContent, number, string, string][] = [
+    [sampleContent(1), 810, "daf62b23cfcb5226", "e8581f375be451fa"],
+    [sampleContent(7), 1014, "aaa00919e0d03861", "3008b028c729b36f"],
+    [sampleContent(3, { usage: usageFor(3, { products: ["Alfa", "Beta"], label: "Exemplo - AI usage" }) }), 878, "2266db6344013085", "9ae7c48d2f30d28a"],
+  ];
+  for (const [content, height, tree, alt] of before) {
+    const drawn = buildVisual(content);
+    assert.equal(drawn.height, height);
+    assert.equal(digest(JSON.stringify(drawn.tree)), tree);
+    assert.equal(digest(drawn.alt), alt);
+    assert.equal(visualModel(content).fronts, undefined);
+  }
+});
+
+test("with fronts, Visão Geral has four tiles: the sums over the computers and their agent hours", () => {
+  const m = visualModel(withFronts());
+  assert.deepEqual(m.tiles, [
+    { label: "Mensagens", value: "3.000" },
+    { label: "Tokens de entrada", value: "60k" },
+    { label: "Tokens de saída", value: "9M" },
+    { label: "Horas de agente", value: "30,2 h" },
+  ]);
+  const shown = texts(buildVisual(withFronts()).tree);
+  for (const label of ["Mensagens", "Tokens de entrada", "Tokens de saída", "Horas de agente", "30,2 h"]) assert.ok(shown.includes(label), label);
+});
+
+test("with fronts, the hour strip is the hour-by-hour sum of the computers, with each day's span", () => {
+  const rows = visualModel(withFronts()).strip.rows;
+  assert.equal(rows.length, 2);
+  // A: 08h-11h with 10, B: 10h-13h with 5 -> 10, 10, 15, 15, 5, 5: the busiest hours are 10h and 11h.
+  assert.deepEqual(rows[0].levels.slice(7, 15), [0, heatLevel(10, 15), heatLevel(10, 15), 4, 4, heatLevel(5, 15), heatLevel(5, 15), 0]);
+  assert.equal(rows[0].hours, "08h–13h");
+  assert.equal(rows[0].label, "seg 28/09");
+  assert.ok(texts(buildVisual(withFronts()).tree).includes("mensagens por hora"));
+});
+
+test("with fronts, the subtitle counts the fronts and names them, and Visão Geral names the computers", () => {
+  const m = visualModel(withFronts());
+  assert.equal(m.subtitle, "28 set – 29 set · 2 dias · três frentes: Máquina A, Máquina B e Plataforma C · horário de São Paulo");
+  assert.equal(m.fronts?.overviewRight, "28 set – 29 set · Máquina A e Máquina B");
+  const one = visualModel(withFronts(2, frontsFor(2, { machines: frontsFor(2).machines.slice(0, 1), platforms: [] })));
+  assert.equal(one.subtitle, "28 set – 29 set · 2 dias · uma frente: Máquina A · horário de São Paulo");
+  assert.equal(m.title, "Exemplo - Uso de IA");
+  const shown = texts(buildVisual(withFronts()).tree);
+  assert.ok(shown.includes(m.subtitle));
+  assert.ok(shown.includes("28 set – 29 set · Máquina A e Máquina B"));
+});
+
+test("Por frente has one tile per computer, then one per platform, in the order they came", () => {
+  const m = visualModel(withFronts());
+  assert.deepEqual(m.fronts?.tiles, [
+    { name: "Máquina A", value: "2.000", lines: ["mensagens · 40k entrada · 6M saída", "20,1 h de agente"] },
+    { name: "Máquina B", value: "1.000", lines: ["mensagens · 20k entrada · 3M saída", "10,1 h de agente"] },
+    { name: "Plataforma C", value: "1.000", lines: ["requisições · 40M tokens (14 dias) · 50 h de máquina no mês"] },
+  ]);
+  const shown = texts(buildVisual(withFronts()).tree);
+  assert.ok(shown.includes("Por frente"));
+  for (const name of ["Máquina A", "Máquina B", "Plataforma C", "2.000", "20,1 h de agente"]) assert.ok(shown.includes(name), name);
+  // A small line too long for its tile is wrapped at spaces, never cut inside a word.
+  assert.ok(shown.some((t) => t.endsWith("no mês")));
+});
+
+test("with fronts, the footnote says the work is the product's, what an agent hour is, and when each platform was read", () => {
+  assert.equal(
+    visualModel(withFronts()).footer,
+    "Só o trabalho no GeoCloud. Hora de agente: soma do tempo de todos os agentes, que trabalham vários ao mesmo tempo. " +
+      "Tokens são os pedaços de texto que o Claude lê (entrada) e escreve (saída). k = mil · M = milhão · B = bilhão. " +
+      "Plataforma C: números da página, lidos em 30/09."
+  );
+  assert.ok(visualModel(withFronts(2, frontsFor(2, { platforms: [] }))).footer.endsWith("B = bilhão."));
+});
+
+test("with fronts, the picture never shows money, the peak hour, or sessions", () => {
+  const all = texts(buildVisual(withFronts()).tree);
+  assert.doesNotMatch(all.join(" | "), /R\$|\$|pico|Sessões|Dias ativos|Opus|Sonnet/i);
+  for (const text of all) assert.match(text, /^[ -~ -ÿ–]*$/, `unsupported glyph in "${text}"`);
+});
+
+test("with fronts, the canvas grows with the rows of front tiles and the size promised matches the tree", () => {
+  const three = visualSize(withFronts());
+  const machines = frontsFor(2).machines;
+  const four = visualSize(withFronts(2, frontsFor(2, { machines: [...machines, { ...machines[0], name: "Máquina D" }] })));
+  assert.ok(four.height > three.height, `${four.height} > ${three.height}`);
+  assert.ok(three.height > visualSize(sampleContent(2)).height);
+  assert.deepEqual(three, { width: 1200, height: buildVisual(withFronts()).height });
+  assert.ok(Number.isInteger(three.height));
+});
+
+test("with fronts, the alt text adds the agent hours and the platforms", () => {
+  const alt = visualAlt(withFronts());
+  assert.match(alt, /3\.000 mensagens, 60k tokens de entrada e 9M de saída\./);
+  assert.match(alt, /30,2 horas de agente em Máquina A e Máquina B\./);
+  assert.match(alt, /Plataforma C: 1\.000 requisições/);
+});
+
+test("with fronts, a real PNG renders as tall as promised, for 1 and 7 days and for four fronts", async () => {
+  const machines = frontsFor(7).machines;
+  const four = frontsFor(7, { machines: [...machines, { ...machines[1], name: "Máquina D" }] });
+  for (const content of [withFronts(1, frontsFor(1)), withFronts(7, frontsFor(7)), withFronts(7, four)]) {
+    const png = await render(content);
+    assert.deepEqual([...png.subarray(0, 8)], PNG_SIGNATURE);
+    assert.deepEqual(dimensions(png), visualSize(content));
+  }
 });

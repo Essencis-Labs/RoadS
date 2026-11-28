@@ -12,6 +12,7 @@ import { amountLabel, openTitles, partsLabel, sprintChips } from "./report-view.
 import type { SprintChips } from "./report-view.ts";
 import { placeShots, visibleOf, type PlacedShot } from "./shot-place.ts";
 import { joinNames, visualAlt, visualModel, visualSize, windowDays } from "./visual.ts";
+import type { VisualFronts } from "./visual.ts";
 
 /* ---------- escaping and URLs ---------- */
 
@@ -202,13 +203,36 @@ function picture(src: string, width: number, height: number | null, alt: string)
 
 /* ---------- the three groups of numbers ---------- */
 
-function claudeNumbers(tiles: { label: string; value: string }[], delivered: number): { value: string; label: string }[] {
+function claudeNumbers(tiles: { label: string; value: string }[], delivered: number, fronts: boolean): { value: string; label: string }[] {
   const value = (label: string) => tiles.find((t) => t.label === label)?.value ?? "0";
+  // With fronts, the numbers are those of the picture's first three tiles: the sums over the computers.
+  if (fronts) {
+    return [
+      { value: value("Mensagens"), label: "mensagens" },
+      { value: value("Tokens de entrada"), label: "tokens de entrada" },
+      { value: value("Tokens de saída"), label: "tokens de saída" },
+    ];
+  }
   return [
     { value: value("Sessões"), label: "sessões" },
     { value: value("Mensagens"), label: "mensagens" },
     { value: String(delivered), label: "entregas concluídas" },
   ];
+}
+
+/**
+ * The one muted line under the numbers of a report with fronts: whose work it is, the computers' agent
+ * hours, and each platform as its page showed it, with the day it was read. Null for older reports.
+ */
+function frontsLine(fronts: VisualFronts | undefined): string | null {
+  if (!fronts) return null;
+  return [
+    ...(fronts.product ? [`Só o trabalho no ${fronts.product}.`] : []),
+    ...(fronts.machines.length > 0 ? [`${joinNames(fronts.machines)}: ${fronts.agentHours} horas de agente.`] : []),
+    ...fronts.platforms
+      .filter((p) => p.name)
+      .map((p) => `${p.name}: ${[p.value, p.caption].filter(Boolean).join(" ")}${p.readOn ? `, lidos na página em ${p.readOn}` : ""}.`),
+  ].join(" ");
 }
 
 /* ---------- the e-mail ---------- */
@@ -240,7 +264,8 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
   // The picture's own title (the label from the data, or "AI usage") and numbers, so the text under a
   // blocked image says what the image would have said.
   const drawing = visualModel(content);
-  const numbers = claudeNumbers(drawing.tiles, counts.concluido);
+  const numbers = claudeNumbers(drawing.tiles, counts.concluido, drawing.fronts !== undefined);
+  const muted = frontsLine(drawing.fronts);
   const visualSrc = safeImage(options.visualUrl);
   // How the reader signs in the first time; pushed with the draft, so no account is ever in the code.
   const signIn = content.access && clean(content.access.account) && content.access.password ? { account: clean(content.access.account), password: content.access.password } : null;
@@ -327,6 +352,7 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
       )
     )
   );
+  if (muted) rows.push(padded(12, 0, full(row(cell(font(13, 19, COLOR.muted), escapeHtml(muted))))));
 
   rows.push(
     row(
@@ -407,7 +433,8 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
   const loose = printLines(general);
   if (loose.length > 0) out.push("", ...loose);
   out.push("", drawing.title, numbers.map((n) => `${n.value} ${n.label}`).join(" · "));
-  const projects = visualModel(content).products;
+  if (muted) out.push(muted);
+  const projects = drawing.fronts ? [] : drawing.products;
   if (projects.length > 0) out.push(`Projetos somados: ${joinNames(projects)}.`);
   out.push("", roadsLink ? `Resumo preparado no RoadS: ${roadsLink}` : "Resumo preparado no RoadS.");
   if (signIn) out.push(`Conta: ${signIn.account}`, `Senha temporária do primeiro acesso: ${signIn.password} (o sistema pede para criar uma nova senha ao entrar)`);

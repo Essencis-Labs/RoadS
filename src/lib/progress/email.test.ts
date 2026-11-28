@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import type { EmailOptions, ProgressContent } from "../progress-report.ts";
 import { buildEmail, emailSubject, escapeHtml } from "./email.ts";
 import { visualAlt, visualModel, visualSize } from "./visual.ts";
-import { entry, sampleContent, usageFor } from "./visual-fixture.ts";
+import { createHash } from "node:crypto";
+import { entry, frontsFor, sampleContent, usageFor } from "./visual-fixture.ts";
 
 const TOKEN = "0b9f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4";
 const ORIGIN = "https://roads-psi.vercel.app";
@@ -676,4 +677,58 @@ test("the new e-mail is still tables with inline styles only, and stable", () =>
   assert.equal(html(content), html(content));
   const out = html(content);
   assert.ok(!/<style|class=|display:\s*flex|display:\s*grid|<script/i.test(out));
+});
+
+/* ---------- the fronts: the numbers under the picture and one muted line ---------- */
+
+const digest = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 16);
+const withFronts = (fronts = frontsFor(2)) => rich({ usage: usageFor(2, { label: "Exemplo - Uso de IA", fronts }) });
+
+test("a report without fronts makes the very same e-mail it made before, HTML and text", () => {
+  // Hashes of the e-mail as it was before the fronts existed; sent reports must keep it byte for byte.
+  const options: EmailOptions = { visualUrl: "https://example.invalid/v.png", shotUrls: [], roadsUrl: "https://example.invalid/resumo" };
+  const before: [ProgressContent, string, string][] = [
+    [sampleContent(1), "5e167773588e7289", "47ca31a8c18fbaa6"],
+    [sampleContent(7), "8ce7da3f2f17d343", "63bad917f03da4e8"],
+    [sampleContent(3, { usage: usageFor(3, { products: ["Alfa", "Beta"], label: "Exemplo - AI usage" }) }), "ec3da7ad5e54caf5", "b8284b3b28ef3ec1"],
+  ];
+  for (const [content, h, t] of before) {
+    const built = buildEmail(content, options);
+    assert.equal(digest(built.html), h);
+    assert.equal(digest(built.text), t);
+  }
+});
+
+test("with fronts, the three numbers under the picture are messages and the two token counts, summed over the computers", () => {
+  const content = withFronts();
+  const out = html(content);
+  const tag = (out.match(/<img\b[^>]*visual\.png"[^>]*>/) ?? [""])[0];
+  const size = visualSize(content);
+  assert.match(tag, new RegExp(`\\sheight="${Math.round((size.height * 600) / size.width)}"`));
+  const after = out.slice(out.indexOf(tag) + tag.length);
+  assert.match(after, />3.000<[\s\S]*?>60k<[\s\S]*?>9M<[\s\S]*?>mensagens<[\s\S]*?>tokens de entrada<[\s\S]*?>tokens de saída</);
+  assert.doesNotMatch(after, /sessões|entregas concluídas/);
+});
+
+test("with fronts, one muted line says it is only the product's work, the agent hours and each platform with its reading date", () => {
+  const line =
+    "Só o trabalho no GeoCloud. Máquina A e Máquina B: 30,2 horas de agente. " +
+    "Plataforma C: 1.000 requisições · 40M tokens (14 dias) · 50 h de máquina no mês, lidos na página em 30/09.";
+  const out = html(withFronts());
+  assert.ok(out.includes(`>${escapeHtml(line)}<`), "muted line in the HTML");
+  assert.ok(out.indexOf(escapeHtml(line)) > out.indexOf(">tokens de saída<"));
+  const plain = text(withFronts());
+  assert.match(plain, /^Exemplo - Uso de IA\n3\.000 mensagens · 60k tokens de entrada · 9M tokens de saída\n/m);
+  assert.ok(plain.includes(`9M tokens de saída\n${line}\n`));
+  const noPlatform = text(withFronts(frontsFor(2, { platforms: [] })));
+  assert.ok(noPlatform.includes("Só o trabalho no GeoCloud. Máquina A e Máquina B: 30,2 horas de agente.\n"));
+});
+
+test("with fronts, every name is escaped and the e-mail stays tables only", () => {
+  const fronts = frontsFor(2);
+  fronts.platforms[0] = { ...fronts.platforms[0], name: 'P<b>"&' };
+  const out = html(withFronts(fronts));
+  assert.ok(!out.includes("P<b>") && out.includes("P&lt;b&gt;&quot;&amp;"));
+  assert.ok(!/<style|class=|display:\s*flex|display:\s*grid|<script/i.test(out));
+  assert.doesNotMatch(out + text(withFronts(fronts)), /undefined|NaN|Opus|Sonnet/);
 });
