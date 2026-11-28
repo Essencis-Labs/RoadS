@@ -13,6 +13,13 @@
   --rs-brand: #f17223;
   --rs-brand-text: #b34e17;
   --rs-brand-soft: #fdeee4;
+  /* Messages per hour on the Dashboard: empty, then five steps, light to dark. */
+  --rs-heat-0: #edeef1;
+  --rs-heat-1: #dcebfd;
+  --rs-heat-2: #9cc3f5;
+  --rs-heat-3: #5c9ff0;
+  --rs-heat-4: #2f80e6;
+  --rs-heat-5: #1f63c6;
 }
 
 .dark {
@@ -26,6 +33,13 @@
   --rs-brand: #f17223;
   --rs-brand-text: #ffa35c;
   --rs-brand-soft: #3a2415;
+  /* On a dark card the busiest hour is the brightest. */
+  --rs-heat-0: #22252b;
+  --rs-heat-1: #1f63c6;
+  --rs-heat-2: #2f80e6;
+  --rs-heat-3: #5c9ff0;
+  --rs-heat-4: #9cc3f5;
+  --rs-heat-5: #dcebfd;
 }
 
 @theme inline {
