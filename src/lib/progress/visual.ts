@@ -96,6 +96,20 @@ type ResultKey = Extract<EntryStatus, "concluido" | "em_validacao" | "em_andamen
 export type VisualResult = { key: ResultKey; label: string; count: number };
 export type VisualTile = { label: string; value: string; extra?: string };
 export type VisualRow = { date: string; label: string; hours: string; levels: number[] };
+/** One tile of "Por frente": the front's name, its big number and the small lines under it. */
+export type VisualFrontTile = { name: string; value: string; lines: string[] };
+/**
+ * What a report with `usage.fronts` adds: the "Por frente" card, the right label of Visão Geral, and the
+ * pieces the e-mail repeats in text (product, computers, agent hours, platforms with their reading date).
+ */
+export type VisualFronts = {
+  product: string;
+  machines: string[];
+  agentHours: string;
+  overviewRight: string;
+  tiles: VisualFrontTile[];
+  platforms: { name: string; value: string; caption: string; readOn: string }[];
+};
 export type VisualModel = {
   title: string;
   period: string;
@@ -106,6 +120,8 @@ export type VisualModel = {
   tiles: VisualTile[];
   strip: { rows: VisualRow[] };
   footer: string;
+  /** Only in reports that carry `usage.fronts`; older reports draw exactly as before. */
+  fronts?: VisualFronts;
 };
 
 const TITLE_DEFAULT = "AI usage";
@@ -217,13 +233,114 @@ const RESULT_LABEL: Record<ResultKey, string> = {
 /** The numbers the picture draws. The model keeps the others (sessions, active days, peak) for the e-mail text. */
 const PICTURE_TILES = ["Mensagens", "Tokens de entrada", "Tokens de saída"];
 
+/* ---------- the fronts (computers measured minute by minute, platforms read from their page) ---------- */
+
+const COUNT_WORDS = ["uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze"];
+const AGENT_NOTE = "Hora de agente: soma do tempo de todos os agentes, que trabalham vários ao mesmo tempo.";
+
+/** A name from the data, cleaned like the title: glyphs the font has, one space, at most 60 characters. */
+const frontName = (value: unknown): string =>
+  typeof value === "string" ? value.replace(/[^ -~ -ÿ–]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim() : "";
+
+/** Minutes as hours with one decimal: 1812 -> "30,2". */
+const hoursOf = (minutes: number): string => oneDecimal(finite(minutes) / 60);
+
+const messagesValue = (n: number): string => (finite(n) >= 1e6 ? compactCount(n) : wholeNumber(n));
+
+/** "2026-11-28" -> "28/11"; anything else is left out. */
+const readOn = (day: unknown): string => (typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}` : "");
+
+type CleanFronts = {
+  machines: { name: string; messages: number; input: number; output: number; agentMinutes: number; days: { date: string; hourly: number[] }[] }[];
+  platforms: { name: string; value: string; caption: string; readOn: string }[];
+};
+
+/** The fronts of the report as plain numbers and cleaned names; null when the report has none (an older one). */
+function cleanFronts(value: unknown): CleanFronts | null {
+  if (!value || typeof value !== "object") return null;
+  const f = value as { machines?: unknown; platforms?: unknown };
+  const machines = (Array.isArray(f.machines) ? f.machines : []).map((raw) => {
+    const m = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const tokens = (m.tokens && typeof m.tokens === "object" ? m.tokens : {}) as Record<string, unknown>;
+    return {
+      name: frontName(m.name),
+      messages: finite(m.messages as number),
+      input: finite(tokens.input as number),
+      output: finite(tokens.output as number),
+      agentMinutes: finite(m.agentMinutes as number),
+      days: (Array.isArray(m.days) ? m.days : []).map((d) => ({ date: String(d?.date ?? ""), hourly: cleanHourly(d?.hourly) })),
+    };
+  });
+  const platforms = (Array.isArray(f.platforms) ? f.platforms : []).map((raw) => {
+    const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const tile = (p.tile && typeof p.tile === "object" ? p.tile : {}) as Record<string, unknown>;
+    return { name: frontName(p.name), value: frontName(tile.value), caption: frontName(tile.caption), readOn: readOn(p.readAt) };
+  });
+  return { machines, platforms };
+}
+
+/**
+ * Splits a line at spaces so each piece fits `box` at `size` (estimated wide on purpose, so a piece never
+ * spills); a word longer than the box stays whole on its own line.
+ */
+export function wrapText(text: string, size: number, box: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(" ").filter(Boolean)) {
+    const next = current ? `${current} ${word}` : word;
+    if (current && estimateTextWidth(next, size) > box) {
+      lines.push(current);
+      current = word;
+    } else current = next;
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+function frontsModel(fronts: CleanFronts, product: string, period: string) {
+  const machineNames = fronts.machines.map((m) => m.name);
+  const sum = (pick: (m: CleanFronts["machines"][number]) => number) => fronts.machines.reduce((a, m) => a + pick(m), 0);
+  const agentHours = hoursOf(sum((m) => m.agentMinutes));
+  const tiles: VisualFrontTile[] = [
+    ...fronts.machines.map((m) => ({
+      name: m.name,
+      value: messagesValue(m.messages),
+      lines: [`mensagens · ${compactCount(m.input)} entrada · ${compactCount(m.output)} saída`, `${hoursOf(m.agentMinutes)} h de agente`],
+    })),
+    ...fronts.platforms.map((p) => ({ name: p.name, value: p.value, lines: p.caption ? [p.caption] : [] })),
+  ];
+  return {
+    totals: { messages: sum((m) => m.messages), input: sum((m) => m.input), output: sum((m) => m.output) },
+    model: {
+      product,
+      machines: machineNames,
+      agentHours,
+      overviewRight: machineNames.length > 0 ? `${period} · ${joinNames(machineNames)}` : period,
+      tiles,
+      platforms: fronts.platforms,
+    } satisfies VisualFronts,
+  };
+}
+
 export function visualModel(content: ProgressContent): VisualModel {
   const usage = content.usage;
   const totals = usage?.totals;
+  const fronts = cleanFronts(usage?.fronts);
 
   const days = windowDays(content.window);
   const dates = (days.length > 0 ? days : (usage?.days ?? []).map((d) => d.date)).slice(-MAX_STRIP_ROWS);
   const byDate = new Map((usage?.days ?? []).map((d) => [d.date, cleanHourly(d.hourly)]));
+  if (fronts) {
+    // The strip of a report with fronts is the hour-by-hour sum of its computers.
+    byDate.clear();
+    for (const machine of fronts.machines) {
+      for (const day of machine.days) {
+        const sum = byDate.get(day.date) ?? cleanHourly(null);
+        day.hourly.forEach((v, hour) => (sum[hour] += v));
+        byDate.set(day.date, sum);
+      }
+    }
+  }
   const hourlyOf = (date: string) => byDate.get(date) ?? cleanHourly(null);
   const busiest = Math.max(0, ...dates.flatMap(hourlyOf));
   const rows: VisualRow[] = dates.map((date) => {
@@ -252,6 +369,42 @@ export function visualModel(content: ProgressContent): VisualModel {
   const period = dates.length > 0 ? periodLabel(dates[0], dates[dates.length - 1]) : "–";
   const products = visualProducts(usage?.products);
   const daysText = `${period} · ${dates.length} ${dates.length === 1 ? "dia" : "dias"}`;
+  if (fronts) {
+    const product = frontName(usage?.scope);
+    const { totals: sums, model } = frontsModel(fronts, product, period);
+    const names = [...fronts.machines, ...fronts.platforms].map((f) => f.name).filter(Boolean);
+    const count = names.length;
+    const counted = `${COUNT_WORDS[count - 1] ?? String(count)} ${count === 1 ? "frente" : "frentes"}`;
+    const named = `${daysText} · ${counted}: ${joinNames(names)} · horário de São Paulo`;
+    const subtitle =
+      count === 0
+        ? `${daysText} · horário de São Paulo`
+        : estimateTextWidth(named, SUBTITLE_MIN_SIZE) <= SUBTITLE_BOX
+          ? named
+          : `${daysText} · ${counted} · horário de São Paulo`;
+    const footer = [
+      ...(product ? [`Só o trabalho no ${product}.`] : []),
+      AGENT_NOTE,
+      FOOTER,
+      ...fronts.platforms.filter((p) => p.name).map((p) => `${p.name}: números da página${p.readOn ? `, lidos em ${p.readOn}` : ""}.`),
+    ].join(" ");
+    return {
+      title: visualTitle(usage?.label),
+      period,
+      subtitle,
+      products,
+      results,
+      tiles: [
+        { label: "Mensagens", value: messagesValue(sums.messages) },
+        { label: "Tokens de entrada", value: compactCount(sums.input) },
+        { label: "Tokens de saída", value: compactCount(sums.output) },
+        { label: "Horas de agente", value: `${model.agentHours} h` },
+      ],
+      strip: { rows },
+      footer,
+      fronts: model,
+    };
+  }
   return {
     title: visualTitle(usage?.label),
     period,
@@ -279,6 +432,12 @@ export function visualAlt(content: ProgressContent): string {
       blocked > 0 ? `, ${blocked} ${plural(blocked, "bloqueada", "bloqueadas")}` : ""
     }.`,
     `${tile("Mensagens")?.value} mensagens, ${tile("Tokens de entrada")?.value} tokens de entrada e ${tile("Tokens de saída")?.value} de saída.`,
+    ...(m.fronts
+      ? [
+          ...(m.fronts.machines.length > 0 ? [`${m.fronts.agentHours} horas de agente em ${joinNames(m.fronts.machines)}.`] : []),
+          ...m.fronts.platforms.map((p) => `${p.name}: ${[p.value, p.caption].filter(Boolean).join(" ")}.`),
+        ]
+      : []),
   ].join(" ");
 }
 
@@ -532,6 +691,8 @@ export function buildVisual(content: ProgressContent): { tree: VisualNode; width
     ),
   ]);
 
+  if (m.fronts) return buildFrontsVisual(content, m, m.fronts, resultsCard, resultsCardH);
+
   // --- Visão Geral: one row of tiles, then the strip by hour
   const strip = stripNode(m.strip.rows);
   const overviewH = 2 * L.cardPad + BORDER + L.tabH + 18 + L.tileH + 26 + strip.height;
@@ -546,12 +707,7 @@ export function buildVisual(content: ProgressContent): { tree: VisualNode; width
   ]);
 
   // --- Title and footnote
-  const title = h({ width: "100%", height: L.titleH, alignItems: "center", paddingLeft: 6, paddingRight: 6 }, [
-    h({ flexDirection: "column" }, [
-      h({ fontSize: fitFontSize(m.title, titleBox, 38, 22), fontWeight: 700, color: COLOR.ink, lineHeight: 1.15, letterSpacing: -0.5, whiteSpace: "nowrap" }, m.title),
-      h({ fontSize: fitFontSize(m.subtitle, titleBox, 24, SUBTITLE_MIN_SIZE), color: COLOR.ink2, marginTop: 4, whiteSpace: "nowrap" }, m.subtitle),
-    ]),
-  ]);
+  const title = titleNode(m);
   const footer = h({ width: "100%", height: L.footerH, flexDirection: "column", paddingLeft: 6, paddingRight: 6, paddingTop: 4 }, [
     h({ fontSize: 21, color: COLOR.muted, lineHeight: 1.4 }, m.footer),
   ]);
@@ -569,6 +725,123 @@ export function buildVisual(content: ProgressContent): { tree: VisualNode; width
       color: COLOR.ink,
     },
     [title, h({ height: 16 }), resultsCard, h({ height: L.cardGap }), overviewCard, h({ height: L.cardGap }), footer]
+  );
+  return { tree, width: VISUAL_WIDTH, height, alt: visualAlt(content) };
+}
+
+function titleNode(m: VisualModel): VisualNode {
+  return h({ width: "100%", height: L.titleH, alignItems: "center", paddingLeft: 6, paddingRight: 6 }, [
+    h({ flexDirection: "column" }, [
+      h({ fontSize: fitFontSize(m.title, titleBox, 38, 22), fontWeight: 700, color: COLOR.ink, lineHeight: 1.15, letterSpacing: -0.5, whiteSpace: "nowrap" }, m.title),
+      h({ fontSize: fitFontSize(m.subtitle, titleBox, 24, SUBTITLE_MIN_SIZE), color: COLOR.ink2, marginTop: 4, whiteSpace: "nowrap" }, m.subtitle),
+    ]),
+  ]);
+}
+
+/* ---------- the picture of a report with fronts: Visão Geral with four tiles, then "Por frente" ---------- */
+
+const FRONT = {
+  perRow: 3,
+  padY: 16,
+  padX: 22,
+  nameH: 30,
+  valueH: 64,
+  linesGap: 6,
+  small: 19,
+  lineH: 26,
+  footSize: 21,
+  footLineH: 29,
+};
+/** The tab label on the left takes about this much of the row; the right label gets the rest. */
+const TAB_LABEL_ROOM = 260;
+
+function frontTileNode(tile: VisualFrontTile, width: number, height: number, lines: string[]): VisualNode {
+  const box = width - 2 * FRONT.padX - BORDER;
+  return h(
+    {
+      width,
+      height,
+      flexShrink: 0,
+      flexDirection: "column",
+      backgroundColor: COLOR.tile,
+      border: `1px solid ${COLOR.border}`,
+      borderRadius: 18,
+      padding: `${FRONT.padY}px ${FRONT.padX}px`,
+      overflow: "hidden",
+    },
+    [
+      h({ height: FRONT.nameH, alignItems: "center", fontSize: fitFontSize(tile.name, box, 24, 16), color: COLOR.ink2, whiteSpace: "nowrap" }, tile.name),
+      h({ height: FRONT.valueH, alignItems: "flex-end", whiteSpace: "nowrap" }, [
+        h({ fontSize: tileValueSize(tile.value, box), fontWeight: 700, color: COLOR.ink, lineHeight: 1.2, letterSpacing: -0.5 }, tile.value),
+      ]),
+      h({ height: FRONT.linesGap }),
+      ...lines.map((line) => h({ height: FRONT.lineH, alignItems: "center", fontSize: FRONT.small, color: COLOR.ink2, whiteSpace: "nowrap" }, line)),
+    ]
+  );
+}
+
+function buildFrontsVisual(
+  content: ProgressContent,
+  m: VisualModel,
+  fronts: VisualFronts,
+  resultsCard: VisualNode,
+  resultsCardH: number
+): { tree: VisualNode; width: number; height: number; alt: string } {
+  // --- Visão Geral: the four tiles, then the strip by hour (the sum of the computers)
+  const strip = stripNode(m.strip.rows);
+  const overviewH = 2 * L.cardPad + BORDER + L.tabH + 18 + L.tileH + 26 + strip.height;
+  const tileBox = Math.floor((innerW - (m.tiles.length - 1) * L.tileGap) / m.tiles.length) - 2 * L.tilePadX;
+  // Long computer names must not run into the tab: past the room left, the label is the period alone.
+  const right = estimateTextWidth(fronts.overviewRight, 23) <= innerW - TAB_LABEL_ROOM ? fronts.overviewRight : m.period;
+  const overviewCard = card(overviewH, [
+    tab("Visão Geral", right),
+    h({ height: 18 }),
+    h({ width: "100%", gap: L.tileGap }, m.tiles.map((t) => tileNode(t, tileBox))),
+    h({ height: 26 }),
+    strip.node,
+  ]);
+
+  // --- Por frente: up to three tiles a row, every tile of a row as tall as the one with most lines
+  const perRow = Math.max(1, Math.min(FRONT.perRow, fronts.tiles.length));
+  const tileW = Math.floor((innerW - (perRow - 1) * L.tileGap) / perRow);
+  const lineBox = tileW - 2 * FRONT.padX - BORDER;
+  const wrapped = fronts.tiles.map((t) => t.lines.flatMap((line) => wrapText(line, FRONT.small, lineBox)));
+  const rowNodes: VisualNode[] = [];
+  let rowsH = 0;
+  for (let i = 0; i < fronts.tiles.length; i += perRow) {
+    const lineCount = Math.max(0, ...wrapped.slice(i, i + perRow).map((l) => l.length));
+    const tileH = 2 * FRONT.padY + BORDER + FRONT.nameH + FRONT.valueH + FRONT.linesGap + lineCount * FRONT.lineH;
+    if (i > 0) {
+      rowNodes.push(h({ height: L.tileGap }));
+      rowsH += L.tileGap;
+    }
+    rowNodes.push(h({ width: "100%", gap: L.tileGap }, fronts.tiles.slice(i, i + perRow).map((t, k) => frontTileNode(t, tileW, tileH, wrapped[i + k]))));
+    rowsH += tileH;
+  }
+  const frontsH = 2 * L.cardPad + BORDER + L.tabH + 18 + rowsH;
+  const frontsCard = card(frontsH, [tab("Por frente", m.period), h({ height: 18 }), h({ flexDirection: "column", width: "100%" }, rowNodes)]);
+
+  // --- Footnote: longer than the old one, so it is laid out line by line and its height is known
+  const footLines = wrapText(m.footer, FRONT.footSize, titleBox);
+  const footerH = 4 + footLines.length * FRONT.footLineH + 8;
+  const footer = h(
+    { width: "100%", height: footerH, flexDirection: "column", paddingLeft: 6, paddingRight: 6, paddingTop: 4 },
+    footLines.map((line) => h({ height: FRONT.footLineH, alignItems: "center", fontSize: FRONT.footSize, color: COLOR.muted, whiteSpace: "nowrap" }, line))
+  );
+
+  const height = L.page + L.titleH + 16 + resultsCardH + L.cardGap + overviewH + L.cardGap + frontsH + L.cardGap + footerH + L.page;
+  const tree = h(
+    {
+      position: "relative",
+      width: VISUAL_WIDTH,
+      height,
+      flexDirection: "column",
+      backgroundColor: COLOR.page,
+      padding: L.page,
+      fontFamily: VISUAL_FONT_FAMILY,
+      color: COLOR.ink,
+    },
+    [titleNode(m), h({ height: 16 }), resultsCard, h({ height: L.cardGap }), overviewCard, h({ height: L.cardGap }), frontsCard, h({ height: L.cardGap }), footer]
   );
   return { tree, width: VISUAL_WIDTH, height, alt: visualAlt(content) };
 }

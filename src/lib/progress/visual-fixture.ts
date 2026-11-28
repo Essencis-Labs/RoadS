@@ -1,7 +1,7 @@
 // Synthetic report content for the image, handler, e-mail and CLI tests. Everything here is made up on
 // purpose (round numbers, generic titles): the repository is public, so a fixture must never carry
 // real titles, real usage or any person's name.
-import type { DayUsage, EntryStatus, ProgressContent, ProgressEntry, UsageModel } from "../progress-report.ts";
+import type { DayUsage, EntryStatus, FrontDay, MachineFront, ProgressContent, ProgressEntry, UsageFronts, UsageModel } from "../progress-report.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -79,6 +79,54 @@ export function usageFor(dayCount: number, patch: Partial<UsageModel> = {}): Usa
     ...patch,
   };
 }
+
+/**
+ * The fronts of a report over `dayCount` days: two made-up computers and one made-up platform. Computer A
+ * works 08h-11h with 10 messages an hour, computer B 10h-13h with 5, so their sum is easy to check by hand
+ * (10h and 11h hold 15). Every number is round and invented.
+ */
+export function frontsFor(dayCount: number, patch: Partial<UsageFronts> = {}): UsageFronts {
+  const machine = (name: string, from: number, to: number, perHour: number, scale: number): MachineFront => {
+    const days: FrontDay[] = Array.from({ length: dayCount }, (_, i) => {
+      const busy: Record<number, number> = {};
+      for (let h = from; h <= to; h++) busy[h] = perHour;
+      const date = addDays(FIRST_DAY, i);
+      return {
+        date,
+        messages: perHour * (to - from + 1),
+        agentMinutes: 60 * scale,
+        firstPromptAt: `${date}T${two(from)}:05:00-03:00`,
+        lastPromptAt: `${date}T${two(to)}:55:00-03:00`,
+        hourly: hourly(busy),
+      };
+    });
+    return {
+      name,
+      sessions: 4 * scale,
+      subagents: 10 * scale,
+      requests: 500 * scale,
+      messages: 1_000 * scale,
+      tokens: { input: 20_000 * scale, output: 3_000_000 * scale },
+      agentMinutes: 600 * scale + 6, // A: 20,1 h, B: 10,1 h, together 30,2 h
+      models: [{ model: "claude-opus-5-5", requests: 500 * scale }],
+      days,
+    };
+  };
+  return {
+    machines: [machine("Máquina A", 8, 11, 10, 2), machine("Máquina B", 10, 13, 5, 1)],
+    platforms: [
+      {
+        name: "Plataforma C",
+        readAt: addDays(FIRST_DAY, dayCount),
+        tile: { value: "1.000", caption: "requisições · 40M tokens (14 dias) · 50 h de máquina no mês" },
+        items: [{ label: "Requisições", value: "1.000" }],
+      },
+    ],
+    ...patch,
+  };
+}
+
+const two = (n: number): string => String(n).padStart(2, "0");
 
 /** A complete, resolved report over `dayCount` days with one entry per status plus a hidden one. */
 export function sampleContent(dayCount = 2, patch: Partial<ProgressContent> = {}): ProgressContent {
