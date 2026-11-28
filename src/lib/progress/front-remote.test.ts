@@ -32,11 +32,36 @@ test("the remote run is one ssh connection in batch mode, with the script on std
   assert.equal(calls[0].args[5], remoteCommand(MACHINE.python, WINDOW, "geo'cloud"));
   assert.equal(calls[0].args.length, 6);
   assert.equal(calls[0].input, "print('script')");
-  // Every value is quoted for the remote bash, a quote inside included.
+  // Plain values go bare: on the Windows OpenSSH to Git Bash path, quoted arguments reach Python empty.
+  // A value with anything else is quoted for the remote bash, a quote inside included.
   assert.equal(
     remoteCommand(MACHINE.python, WINDOW, "geo'cloud"),
-    `'C:/Ferramentas/Python/python.exe' -I - '2026-09-28T00:00:00-03:00' '2026-09-30T00:00:00-03:00' 'geo'\\''cloud'`
+    `C:/Ferramentas/Python/python.exe -I - 2026-09-28T00:00:00-03:00 2026-09-30T00:00:00-03:00 'geo'\\''cloud'`
   );
+  assert.equal(
+    remoteCommand("/c/Ferramentas/python.exe", { start: "2026-03-07T00:00:00-03:00", end: "2026-03-13T15:54:58.688-03:00" }, "produto"),
+    "/c/Ferramentas/python.exe -I - 2026-03-07T00:00:00-03:00 2026-03-13T15:54:58.688-03:00 produto"
+  );
+  assert.equal(remoteCommand("C:/Program Files/Python/python.exe", WINDOW, "geocloud").split(" -I ")[0], "'C:/Program Files/Python/python.exe'");
+});
+
+test("a connection the remote resets before it starts is tried again, at most three times, and nothing else is retried", () => {
+  const RESET = "kex_exchange_identification: read: Connection reset by peer\nConnection reset by 10.0.0.2 port 22\n";
+  const waits: number[] = [];
+  const wait = (ms: number) => void waits.push(ms);
+  let n = 0;
+  const flaky: Runner = () => (++n === 1 ? { status: 255, stdout: "", stderr: RESET } : { status: 0, stdout: JSON.stringify(empty()), stderr: "" });
+  assert.equal(measureRemote(MACHINE, WINDOW, "geocloud", "", flaky, wait).agentMinutes, 3);
+  assert.equal(n, 2);
+  assert.equal(waits.length, 1);
+  let m = 0;
+  const down: Runner = () => (m++, { status: 255, stdout: "", stderr: RESET });
+  assert.throws(() => measureRemote(MACHINE, WINDOW, "geocloud", "", down, wait), /maquina-b[^]*reset/i);
+  assert.equal(m, 3);
+  let k = 0;
+  const broken: Runner = () => (k++, { status: 1, stdout: "", stderr: "front-remote: falha (ValueError)\n" });
+  assert.throws(() => measureRemote(MACHINE, WINDOW, "geocloud", "", broken, wait), /ValueError/);
+  assert.equal(k, 1);
 });
 
 test("a connection failure names the computer and its host and shows the end of what ssh said", () => {
