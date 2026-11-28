@@ -1,23 +1,31 @@
 import { NavBar } from "@/components/NavBar";
+import { UsageWeek } from "@/components/UsageWeek";
 import { DashboardBranch, DashboardSyncProvider, KpiCards, NavSync, SprintPanels, SyncPill } from "@/components/DashboardSync";
 import { getDashboard } from "@/lib/actions/dashboard";
 import { getViewerOrReset, isControlsMember } from "@/lib/get-viewer";
 import { dashboardData } from "@/lib/mock-data";
 import { DASHBOARD } from "@/lib/text/dashboard";
 import type { Metadata } from "next";
+import { getUsageWeek } from "./usage-data";
 
 export const metadata: Metadata = { title: "RoadS — Dashboard" };
 
 // Its server actions sync the board. A sync may run this long (SYNC_MAX_DURATION_S in src/lib/sync-cooldown.ts; Next reads only a literal here).
 export const maxDuration = 300;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ uso?: string | string[] }> }) {
   const viewer = await getViewerOrReset();
   const isAdmin = viewer?.role === "admin";
 
   // Everything comes from the Roadmap + the last GitHub sync; the mock columns (only the KPIs read them) fill in
   // before the very first sync ever ran.
-  const [model, showControls] = await Promise.all([getDashboard(dashboardData.columns), isControlsMember()]);
+  // "Uso de IA na semana": the usage of a SENT report (the last one, or the one ?uso= asks for), read under the
+  // viewer's own session; null (nothing they may read) leaves the section out.
+  const [model, showControls, usageWeek] = await Promise.all([
+    getDashboard(dashboardData.columns),
+    isControlsMember(),
+    viewer ? searchParams.then((p) => getUsageWeek(p.uso)) : null,
+  ]);
 
   return (
     <DashboardSyncProvider initialModel={model} canSync={viewer?.role != null}>
@@ -36,6 +44,8 @@ export default async function DashboardPage() {
           </div>
 
           <KpiCards />
+
+          {usageWeek && <UsageWeek week={usageWeek} />}
 
           <SprintPanels />
 
