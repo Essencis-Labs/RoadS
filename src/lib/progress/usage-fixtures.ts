@@ -23,7 +23,17 @@ type UserOptions = {
   isMeta?: boolean;
   isCompactSummary?: boolean;
   origin?: unknown;
-};
+} & LineIdentity;
+
+/** Which session and agent wrote the line: a subagent's lines carry the parent's sessionId, isSidechain and its agentId. */
+type LineIdentity = { sessionId?: string; sidechain?: boolean; agentId?: string };
+
+function identify(line: Record<string, unknown>, o: LineIdentity): Record<string, unknown> {
+  line.sessionId = o.sessionId ?? "fixture";
+  if (o.sidechain) line.isSidechain = true;
+  if (o.agentId !== undefined) line.agentId = o.agentId;
+  return line;
+}
 
 export function userLine(o: UserOptions): string {
   let content: unknown = o.content;
@@ -34,9 +44,9 @@ export function userLine(o: UserOptions): string {
     type: "user",
     timestamp: o.at,
     cwd: o.cwd ?? SCOPE_CWD,
-    sessionId: "fixture",
     message: { role: "user", content },
   };
+  identify(line, o);
   if (o.isMeta) line.isMeta = true;
   if (o.isCompactSummary) line.isCompactSummary = true;
   if (o.origin !== undefined) line.origin = o.origin;
@@ -54,7 +64,7 @@ type AssistantOptions = {
   text?: string;
   /** The `input` of each tool call the line makes. */
   tools?: unknown[];
-};
+} & LineIdentity;
 
 export function assistantLine(o: AssistantOptions): string {
   const [input, output, cacheRead, cacheWrite] = o.usage ?? [0, 0, 0, 0];
@@ -67,7 +77,8 @@ export function assistantLine(o: AssistantOptions): string {
   };
   if (o.model !== null) message.model = o.model ?? "claude-opus-5-5";
   if (o.id !== null) message.id = o.id ?? "msg_1";
-  const line: Record<string, unknown> = { type: "assistant", timestamp: o.at, cwd: o.cwd ?? SCOPE_CWD, sessionId: "fixture", message };
+  const line: Record<string, unknown> = { type: "assistant", timestamp: o.at, cwd: o.cwd ?? SCOPE_CWD, message };
+  identify(line, o);
   if (o.requestId !== null) line.requestId = o.requestId ?? `req_${o.id ?? "msg_1"}`;
   return JSON.stringify(line);
 }

@@ -329,7 +329,8 @@ function frontDay(value: unknown, path: string): FrontDay {
   };
 }
 
-function usageFronts(value: unknown, path: string): UsageFronts {
+/** The fronts checks on their own: the collector runs them on what a remote computer and the platforms file hand over. */
+export function usageFronts(value: unknown, path: string): UsageFronts {
   const f = record(value, path);
   const machines = list(f.machines, `${path}.machines`, 6).map((m, i): MachineFront => {
     const at = `${path}.machines[${i}]`;

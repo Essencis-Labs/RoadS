@@ -359,3 +359,93 @@ test("a malformed products list in scope.json stops the run with a message in Po
     fake.cleanup();
   }
 });
+
+/* ---------- fronts ---------- */
+
+/** A made-up ~/.claude whose lines carry their session ids, as the fronts measure reads them. */
+function frontsClaudeDir(): { dir: string; root: string; out: string; cleanup: () => void } {
+  const dir = mkdtempSync(path.join(tmpdir(), "usage-fronts-"));
+  const root = path.join(dir, "claude");
+  const project = path.join(root, "projects", "C--Software-Demo");
+  mkdirSync(path.join(project, A, "subagents"), { recursive: true });
+  const put = (file: string, lines: string[]) => writeFileSync(path.join(project, file), lines.join("\n") + "\n");
+  put(`${A}.jsonl`, [
+    userLine({ at: at("09:00"), sessionId: A, text: `Pedido ${SENTINEL}` }),
+    assistantLine({ at: at("09:02"), sessionId: A, id: "m1", usage: [10, 20, 0, 0] }),
+    userLine({ at: at("09:04"), sessionId: A, text: "outro" }),
+  ]);
+  put(path.join(A, "subagents", "agent-x.jsonl"), [
+    assistantLine({ at: at("09:01"), sessionId: A, sidechain: true, agentId: "x", id: "s1", usage: [1, 1, 0, 0] }),
+    assistantLine({ at: at("09:03"), sessionId: A, sidechain: true, agentId: "x", id: "s2", usage: [1, 1, 0, 0] }),
+  ]);
+  put(`${B}.jsonl`, [userLine({ at: at("10:00"), sessionId: B, cwd: OTHER_CWD }), assistantLine({ at: at("10:01"), sessionId: B, cwd: OTHER_CWD, id: "b1", usage: [9, 9, 0, 0] })]);
+  const out = path.join(dir, "out");
+  mkdirSync(out);
+  return { dir, root, out, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("without a fronts block in config.json, usage.json has no fronts and nothing about them is printed", () => {
+  const fake = frontsClaudeDir();
+  try {
+    writeFileSync(path.join(fake.out, "config.json"), JSON.stringify({ usageLabel: "Uso" }));
+    const r = run(fake.dir, ["--from", "2026-09-28", "--to", "2026-09-28", "--root", fake.root, "--out", fake.out]);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(readJson<UsageModel>(path.join(fake.out, "usage.json")).fronts, undefined);
+    assert.doesNotMatch(r.out, /Frentes/);
+  } finally {
+    fake.cleanup();
+  }
+});
+
+test("with a fronts block, this computer is measured in-process and the platforms file is copied into usage.json", () => {
+  const fake = frontsClaudeDir();
+  try {
+    writeFileSync(path.join(fake.out, "config.json"), JSON.stringify({ usageLabel: "Uso", fronts: { local: "Máquina A", scope: "geocloud" } }));
+    const platform = { name: "Plataforma C", readAt: "2026-09-28", tile: { value: "12", caption: "tarefas" }, items: [{ label: "Concluídas", value: "9" }] };
+    writeFileSync(path.join(fake.out, "platforms.json"), JSON.stringify([platform]));
+    const r = run(fake.dir, ["--from", "2026-09-28", "--to", "2026-09-28", "--root", fake.root, "--out", fake.out]);
+    assert.equal(r.code, 0, r.err);
+    const usage = readJson<UsageModel>(path.join(fake.out, "usage.json"));
+    const [machine] = usage.fronts!.machines;
+    assert.equal(usage.fronts!.machines.length, 1);
+    assert.equal(machine.name, "Máquina A");
+    assert.deepEqual([machine.sessions, machine.subagents, machine.requests, machine.messages], [1, 1, 3, 5]);
+    assert.deepEqual(machine.tokens, { input: 12, output: 22 });
+    // The session 09:00..09:04 (5 minutes) and its subagent 09:01..09:03 (3 minutes), side by side.
+    assert.equal(machine.agentMinutes, 8);
+    assert.deepEqual(usage.fronts!.platforms, [platform]);
+    // The conferência keeps its table and adds one line per day of each computer.
+    assert.match(r.out, /09:00-09:04/);
+    assert.ok(r.out.split("\n").some((l) => /seg 28\/09/.test(l) && /5 mensagens/.test(l) && /0,1 h/.test(l) && /09:00–09:04/.test(l)), r.out);
+    assert.match(r.out, /Plataforma C/);
+    assert.ok(!everything(fake.dir, r.out, r.err).includes(SENTINEL), "nothing of the conversations may leak");
+  } finally {
+    fake.cleanup();
+  }
+});
+
+test("a missing platforms file leaves the platforms empty with a warning; a malformed one stops the run", () => {
+  const fake = frontsClaudeDir();
+  try {
+    writeFileSync(path.join(fake.out, "config.json"), JSON.stringify({ fronts: { local: "Máquina A", scope: "geocloud", platformsFile: path.join(fake.dir, "plataformas.json") } }));
+    const base = ["--from", "2026-09-28", "--to", "2026-09-28", "--root", fake.root, "--out", fake.out];
+    let r = run(fake.dir, base);
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(readJson<UsageModel>(path.join(fake.out, "usage.json")).fronts!.platforms, []);
+    assert.match(r.out + r.err, /plataformas\.json/);
+
+    writeFileSync(path.join(fake.dir, "plataformas.json"), JSON.stringify([{ name: "Plataforma C" }]));
+    rmSync(path.join(fake.out, "usage.json"));
+    r = run(fake.dir, base);
+    assert.equal(r.code, 2);
+    assert.match(r.err, /platforms\.json/);
+    assert.ok(!readdirSync(fake.out).includes("usage.json"), "nothing written");
+
+    writeFileSync(path.join(fake.out, "config.json"), JSON.stringify({ fronts: { local: "Máquina A" } }));
+    r = run(fake.dir, base);
+    assert.equal(r.code, 2);
+    assert.match(r.err, /fronts\.scope/);
+  } finally {
+    fake.cleanup();
+  }
+});

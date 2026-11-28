@@ -9,15 +9,24 @@
 // behind the scope decision). Only counts, instants, ids, model names and working-directory roots are
 // kept: never a prompt, an answer, code or a file path. Prints the "conferência" table to check the
 // numbers and the sessions the scope rule was not sure about.
+//
+// With a "fronts" block in config.json, usage.json also carries `fronts`: this computer measured in-process,
+// each remote computer measured by scripts/progress/front-remote.py over one ssh connection (read only,
+// nothing written there), and the platforms read by hand into platforms.json (see docs/progress-draft.md).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { CountMethod } from "../../src/lib/progress-report.ts";
+import type { CountMethod, PlatformFront, UsageFronts } from "../../src/lib/progress-report.ts";
+import { usageFronts } from "../../src/lib/progress/draft.ts";
+import { readFrontsConfig, readPlatforms } from "../../src/lib/progress/front-config.ts";
+import type { FrontsConfig } from "../../src/lib/progress/front-config.ts";
+import { formatFrontLines, measureFront } from "../../src/lib/progress/front-measure.ts";
+import { FRONT_SCRIPT, measureRemote } from "../../src/lib/progress/front-remote.ts";
 import { choosePeriod, windowFromInstants } from "../../src/lib/progress/period.ts";
 import { buildUsage, cleanLabel } from "../../src/lib/progress/usage-aggregate.ts";
 import { formatUsageReport } from "../../src/lib/progress/usage-report.ts";
 import { GEOCLOUD_RULE, mergeOverrides, readOverrides, readProducts } from "../../src/lib/progress/usage-scope.ts";
-import { readUsageEvents } from "../../src/lib/progress/usage-source.ts";
+import { readFrontLines, readUsageEvents } from "../../src/lib/progress/usage-source.ts";
 import type { ReadStats } from "../../src/lib/progress/usage-source.ts";
 
 const DAY_MS = 86_400_000;
@@ -42,6 +51,8 @@ Decisões de escopo, notas e o título também podem ficar em scope.json, notes.
 scope.json também aceita "products": [{ "name": "...", "roots": ["C:/pasta"] }, ...] (até 8): o uso de todos eles é somado.`;
 
 class CliError extends Error {}
+/** A failure that is not a typo of the person (a computer that could not be measured): code 1, no --help hint. */
+class RunError extends Error {}
 
 const VALUE_FLAGS = new Set(["from", "to", "start", "end", "method", "include", "exclude", "note", "label", "root", "out"]);
 
@@ -89,13 +100,44 @@ function readNotes(file: string): { date: string; text: string }[] {
   return (raw as { date: string; text: string }[]).map((n) => ({ date: n.date, text: n.text }));
 }
 
-function readConfigLabel(file: string): string | undefined {
+function readConfig(file: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined;
   const raw = readJsonFile(file);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new CliError("config.json deve ser um objeto");
-  const label = (raw as { usageLabel?: unknown }).usageLabel;
+  return raw as Record<string, unknown>;
+}
+
+function readConfigLabel(config: Record<string, unknown> | undefined): string | undefined {
+  const label = config?.usageLabel;
   if (label !== undefined && typeof label !== "string") throw new CliError("config.json: usageLabel deve ser um texto");
   return label;
+}
+
+/** The platforms file, hand-written from each platform's page; missing: no platforms, with a warning. */
+function readPlatformsFile(file: string, warnings: string[]): PlatformFront[] {
+  if (!existsSync(file)) {
+    warnings.push(`Aviso: não encontrei ${file}; as frentes saem sem plataformas.`);
+    return [];
+  }
+  const raw = readJsonFile(file);
+  return asCliError(() => readPlatforms(raw));
+}
+
+/** This computer in-process, each remote one over ssh, and the platforms file; checked as the report checks them. */
+function measureFronts(config: FrontsConfig, window: { start: string; end: string }, projectsDir: string, platformsFile: string, warnings: string[]): UsageFronts {
+  const startMs = Date.parse(window.start);
+  const endMs = Date.parse(window.end);
+  const local = { ...measureFront(readFrontLines(projectsDir, startMs - 2 * DAY_MS), { startMs, endMs, scope: config.scope }), name: config.local };
+  const script = config.machines.length ? readFileSync(FRONT_SCRIPT, "utf8") : "";
+  const remote = config.machines.map((machine) => {
+    try {
+      return measureRemote(machine, window, config.scope, script);
+    } catch (error) {
+      throw new RunError(error instanceof Error ? error.message : `não consegui medir ${machine.name}`);
+    }
+  });
+  const platforms = readPlatformsFile(platformsFile, warnings);
+  return asCliError(() => usageFronts({ machines: [local, ...remote], platforms }, "fronts"));
 }
 
 function main(): void {
@@ -129,7 +171,9 @@ function main(): void {
   const products = (scopeRaw === undefined ? undefined : asCliError(() => readProducts(scopeRaw))) ?? [GEOCLOUD_RULE];
   const fromCli = asCliError(() => readOverrides({ include: flags.get("include") ?? [], exclude: flags.get("exclude") ?? [] }));
   // The title is set by the person, never written in the code: the option wins, config.json is the fallback.
-  const label = cleanLabel(one("label")) ?? cleanLabel(readConfigLabel(path.join(outDir, "config.json")));
+  const config = readConfig(path.join(outDir, "config.json"));
+  const label = cleanLabel(one("label")) ?? cleanLabel(readConfigLabel(config));
+  const frontsConfig = asCliError(() => readFrontsConfig(config));
 
   // Validate the period before reading anything big: an unknown day or a bad instant is the most likely typo.
   let windowStart: number;
@@ -159,6 +203,13 @@ function main(): void {
     throw error;
   }
 
+  // Every computer is measured before anything is written: one that cannot be reached stops the run.
+  const warnings: string[] = [];
+  if (frontsConfig) {
+    const platformsFile = frontsConfig.platformsFile === undefined ? path.join(outDir, "platforms.json") : path.resolve(frontsConfig.platformsFile);
+    result.usage.fronts = measureFronts(frontsConfig, result.usage.window, projectsDir, platformsFile, warnings);
+  }
+
   mkdirSync(outDir, { recursive: true });
   const files = {
     usage: path.join(outDir, "usage.json"),
@@ -174,6 +225,11 @@ function main(): void {
 
   console.log(formatUsageReport(result).join("\n"));
   console.log("");
+  if (result.usage.fronts) {
+    console.log(formatFrontLines(result.usage.fronts).join("\n"));
+    for (const warning of warnings) console.log(warning);
+    console.log("");
+  }
   console.log(`Arquivos de histórico lidos: ${stats.read} (ignorados: ${stats.skipped}${stats.unreadable ? `; sem permissão de leitura: ${stats.unreadable}` : ""}).`);
   console.log("Gravado:");
   for (const file of Object.values(files)) console.log(`  ${file}`);
@@ -182,7 +238,10 @@ function main(): void {
 try {
   main();
 } catch (error) {
-  if (error instanceof CliError) {
+  if (error instanceof RunError) {
+    console.error(`erro: ${error.message}`);
+    process.exitCode = 1;
+  } else if (error instanceof CliError) {
     console.error(`erro: ${error.message}`);
     console.error("use --help para ver as opções.");
     process.exitCode = 2;

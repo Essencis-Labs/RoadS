@@ -123,7 +123,8 @@ function textKind(text: string): TextKind {
   return "text";
 }
 
-function requestOf(line: Record<string, unknown>): RequestKind {
+/** What a user line is (the person typed it, a slash command, automatic, a tool result). Shared with the fronts measure. */
+export function requestOf(line: Record<string, unknown>): RequestKind {
   const message = line.message as { content?: unknown } | undefined;
   const content = message && typeof message === "object" ? message.content : undefined;
   let toolResults = 0;

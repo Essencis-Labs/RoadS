@@ -174,6 +174,54 @@ conta de acesso do campo `access` de `.frontlights/progress/config.json` (arquiv
 { "usageLabel": "Título da imagem de uso", "access": { "account": "pessoa@exemplo.com", "password": "senha-temporária" } }
 ```
 
+## Frentes do uso
+
+O coletor de uso (`scripts/progress/usage.ts`) também preenche `usage.fronts` quando o `config.json` tem um
+bloco `fronts`. Sem esse bloco, ele funciona como antes e o `usage.json` sai sem frentes.
+
+```json
+{
+  "usageLabel": "Título da imagem de uso",
+  "fronts": {
+    "local": "Computador A",
+    "scope": "nome-do-produto",
+    "machines": [{ "name": "Computador B", "ssh": "computador-b", "python": "C:/Ferramentas/Python/python.exe" }],
+    "platformsFile": ".frontlights/progress/platforms.json"
+  }
+}
+```
+
+- **`local`**: o nome deste computador, como sai no resumo. Ele é medido aqui mesmo, lendo o histórico local.
+- **`scope`**: o texto que a pasta de trabalho de uma sessão precisa conter (sem diferença entre maiúsculas e
+  minúsculas) para contar como do produto. Vale a pasta das linhas principais da sessão; um subagente conta
+  junto com a sessão que o abriu, onde quer que ele tenha trabalhado.
+- **`machines`**: os outros computadores (até 5), cada um com o apelido do `ssh` (do seu `~/.ssh/config`) e o
+  caminho do Python de lá. O coletor abre **uma** conexão por computador e manda
+  `scripts/progress/front-remote.py` pela entrada padrão: nada é gravado no outro computador, e o script só lê
+  o histórico e devolve contagens. O shell de lá é o bash (Git Bash). Se um computador não responder, o
+  coletor para com o nome dele, o host e o fim da mensagem do `ssh`, e não grava nada: nenhum computador some
+  em silêncio.
+- **`platformsFile`** (opcional; padrão `platforms.json` na pasta de saída): a lista das plataformas que não
+  dão atividade minuto a minuto, copiada à mão da página de cada uma. Sem o arquivo, as frentes saem sem
+  plataformas, com um aviso.
+
+```json
+[
+  {
+    "name": "Plataforma C",
+    "readAt": "2026-09-28",
+    "tile": { "value": "12", "caption": "tarefas na semana" },
+    "items": [{ "label": "Concluídas", "value": "9" }]
+  }
+]
+```
+
+Por computador, entram as sessões do produto com alguma linha no período, os subagentes delas, as respostas
+da API (cada uma uma vez), os tokens de entrada e saída (sem cache), as mensagens (respostas mais pedidos
+digitados e comandos de barra) e as **horas de agente**: cada agente (sessão ou subagente) conta os minutos
+cobertos por duas mensagens suas com até 5 minutos de intervalo, e agentes em paralelo somam. Na conferência,
+cada computador ganha uma linha por dia: mensagens, horas de agente e o primeiro e o último pedido digitado.
+
 ## Prints depois do envio
 
 Um resumo enviado fica congelado, mas pode **ganhar** prints depois, para a apresentação da semana: prints de

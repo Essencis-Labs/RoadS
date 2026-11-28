@@ -4,6 +4,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { parseUsageLine, sourceOfPath } from "./usage-parse.ts";
 import type { UsageEvent } from "./usage-parse.ts";
+import { parseFrontLine } from "./front-measure.ts";
+import type { FrontLine } from "./front-measure.ts";
 
 export type ReadOptions = {
   /**
@@ -18,7 +20,8 @@ export type ReadOptions = {
 
 export type ReadStats = { read: number; skipped: number; unreadable: number };
 
-function transcriptFiles(root: string): string[] {
+/** Every .jsonl under `root`, in a stable (sorted) order. */
+export function transcriptFiles(root: string): string[] {
   const found: string[] = [];
   const walk = (dir: string): void => {
     let entries;
@@ -70,6 +73,34 @@ export function* readUsageEvents(projectsDir: string, options: ReadOptions, stat
       const event = parseUsageLine(text.slice(position, end), source, { repos: options.repos });
       position = end + 1;
       if (event) yield event;
+    }
+  }
+}
+
+/**
+ * Every user/assistant line of every transcript under `projectsDir` (subagents and workflows included: each
+ * is an agent at work), as the fronts measure needs them. Same skipping rules as readUsageEvents.
+ */
+export function* readFrontLines(projectsDir: string, modifiedSince: number, stats?: ReadStats): Generator<FrontLine> {
+  const root = projectsDir.replace(/\\/g, "/").replace(/\/+$/, "");
+  for (const path of transcriptFiles(root)) {
+    let text: string;
+    try {
+      const info = statSync(path);
+      if (info.size === 0 || info.mtimeMs < modifiedSince) {
+        if (stats) stats.skipped++;
+        continue;
+      }
+      text = readFileSync(path, "utf8");
+    } catch {
+      if (stats) stats.unreadable++;
+      continue;
+    }
+    if (stats) stats.read++;
+    const file = path.slice(path.lastIndexOf("/") + 1);
+    for (const raw of text.split("\n")) {
+      const line = parseFrontLine(raw, file);
+      if (line) yield line;
     }
   }
 }
