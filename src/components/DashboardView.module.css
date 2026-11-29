@@ -1,0 +1,18 @@
+/* The Dashboard's board flow: the dashes that run along the ribbon, from the sprint towards the statuses. The global
+   reduced-motion rule (globals.css) already stops every animation; this one says so again, so the flow holds still on
+   its own as well. */
+.dash {
+  animation: flow 2.4s linear infinite;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -60;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash {
+    animation: none;
+  }
+}
