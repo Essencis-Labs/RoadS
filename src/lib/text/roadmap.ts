@@ -18,9 +18,13 @@ export const ROADMAP = {
   noOpenIssues: "No open issues.",
   noIssuesHere: "No issues here.",
   allDone: "All issues in Done on the Project",
-  /** Beside the title of a sprint over its limit (MAX_ITEMS_PER_SPRINT). */
-  sprintOverLimit: "⚠️ This sprint has too many issues",
 } as const;
+
+/** The pill beside a week's title: how many items it holds. A week has no item limit. */
+export const weekItemCount = (count: number): string => `${count} ${count === 1 ? "item" : "items"}`;
+
+/** A week in a card's "Move to" select: its title and how many items it holds. */
+export const moveTargetLabel = (title: string, count: number): string => `${title} (${weekItemCount(count)})`;
 
 /**
  * The Description a "+ New item" is born with (issue #28): the Problema › Solução template its issue's body opens with,
