@@ -2,6 +2,9 @@
 
 export const ROADMAP = {
   loading: "Loading...",
+  eyebrow: "Planning",
+  title: "Weeks ahead.",
+  dropHere: "Drop a card here",
   newItem: "+ New item",
   moveTo: "Move to",
   moveToPlaceholder: "Move to…",
@@ -22,6 +25,9 @@ export const ROADMAP = {
 
 /** The pill beside a week's title: how many items it holds. A week has no item limit. */
 export const weekItemCount = (count: number): string => `${count} ${count === 1 ? "item" : "items"}`;
+
+/** The line beside a week's progress strip: how many of its items are done. */
+export const weekDoneCount = (done: number, total: number): string => `${done} of ${total} done`;
 
 /** A week in a card's "Move to" select: its title and how many items it holds. */
 export const moveTargetLabel = (title: string, count: number): string => `${title} (${weekItemCount(count)})`;

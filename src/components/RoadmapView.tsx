@@ -18,10 +18,10 @@ import { DONE_WINDOW_DAYS, kanbanColumns, type KanbanIssue } from "@/lib/kanban"
 import { columnClass, KANBAN_TABS, shownTab, type KanbanTab } from "@/lib/kanban-tabs";
 import { moveItem } from "@/lib/roadmap-move";
 import { brakeMessage, roadmapSyncMessage, syncFailureMessage } from "@/lib/sync-message";
-import { badgeClass } from "@/lib/tones";
 import { type Lane, type RoadmapGroup, type RoadmapItem, type ViewAs } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
-import { elimsNote, moveTargetLabel, recentDone, ROADMAP, showAllDone, showRecentDone, weekItemCount } from "@/lib/text/roadmap";
+import { weekProgress } from "@/lib/week-progress";
+import { elimsNote, moveTargetLabel, recentDone, ROADMAP, showAllDone, showRecentDone, weekDoneCount, weekItemCount } from "@/lib/text/roadmap";
 
 /** Where a card being edited is: an item planned in a week shows in the week and in the Kanban's Open, and only the
  *  copy whose "Edit" was pressed opens. */
@@ -337,10 +337,21 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
         }
       />
 
-      {/* The page has no visible title: the weeks start right under the bar. From lg the page keeps a narrow margin (14px)
-          so three weeks fit side by side on a laptop. */}
-      <div className="flex flex-col gap-6 p-4 sm:p-6 lg:px-3.5 lg:pb-10 lg:pt-0.5">
-        <h1 className="sr-only">Roadmap</h1>
+      {/* The section head: the mono eyebrow over the title, which is the page's H1 (screen readers hear "Roadmap" first).
+          From lg the page keeps a narrow margin (24px) so three weeks fit side by side on a laptop. */}
+      <div className="flex flex-col gap-6 p-4 sm:p-6 lg:px-6 lg:pb-10 lg:pt-6">
+        <header className="flex flex-wrap items-end justify-between gap-3.5">
+          <div className="min-w-0">
+            <p className="rs-eyebrow">
+              <span aria-hidden="true" className="rs-dot" />
+              {ROADMAP.eyebrow}
+            </p>
+            <h1 className="mt-1.5 text-[32px] font-bold leading-[1.1] tracking-[-0.03em] text-rs-text sm:text-[40px]">
+              <span className="sr-only">Roadmap: </span>
+              {ROADMAP.title}
+            </h1>
+          </div>
+        </header>
 
         {!boardLoaded ? (
           <p className="text-sm text-rs-text-soft">{ROADMAP.loading}</p>
@@ -352,9 +363,11 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                 database lacks (dashed) is still a drop target: dropping an item on it creates it. On a wide screen the row
                 stays at the top while the Kanban under it scrolls, so a week is always in reach of a card dragged from
                 Open; a long week scrolls inside itself, so the row never covers the screen. */}
-            <div data-weeks className="lg:sticky lg:top-0 lg:z-20 lg:-mx-3.5 lg:bg-rs-bg lg:px-3.5 lg:pb-3 lg:pt-3">
-              <div data-drag-scroll="x" className="-mx-4 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:snap-none lg:gap-5 lg:px-0">
-                {lanes.map((lane) => (
+            <div data-weeks className="lg:sticky lg:top-0 lg:z-20 lg:-mx-6 lg:bg-rs-bg/85 lg:px-6 lg:pb-3 lg:pt-3 lg:backdrop-blur-md">
+              <div data-drag-scroll="x" className="-mx-4 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:snap-none lg:gap-5 lg:px-0">
+                {lanes.map((lane) => {
+                  const progress = weekProgress(lane.items);
+                  return (
                   <DropZone
                     key={lane.id}
                     hover={touchDrag.hover}
@@ -370,24 +383,46 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                       e.preventDefault();
                       moveToLane(lane.id);
                     }}
+                    // A glass column: the current week glows orange, a week the database lacks is only a dashed outline,
+                    // and a finger or mouse over it rings it in orange.
                     className={(lit) =>
-                      `flex min-h-[240px] w-[85vw] max-w-[380px] shrink-0 snap-start flex-col gap-3 rounded-2xl border p-4 lg:max-h-[calc(45vh_+_4rem)] lg:w-[max(300px,calc((100%_-_2.5rem)/3))] lg:max-w-none ${
-                        lane.current ? "bg-rs-brand-soft" : "bg-rs-lane"
-                      } ${lane.virtual ? "border-dashed" : ""} ${lit ? "border-rs-brand" : "border-rs-border"}`
+                      `relative flex min-h-[260px] w-[85vw] max-w-[380px] shrink-0 snap-start flex-col gap-2.5 rounded-[20px] border p-4 lg:max-h-[calc(45vh_+_5rem)] lg:w-[max(300px,calc((100%_-_2.5rem)/3))] lg:max-w-none ${
+                        lane.virtual
+                          ? "border-dashed bg-transparent"
+                          : lane.current
+                            ? "rs-panel rs-panel-glow p-4 [background:radial-gradient(120%_80%_at_50%_0%,rgba(241,114,35,0.14),transparent_60%),var(--rs-card)]"
+                            : "rs-panel p-4"
+                      } ${lit ? "border-rs-brand" : lane.current ? "" : "border-rs-border"}`
                     }
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <div data-lane-title className={`text-sm font-extrabold ${lane.current ? "text-rs-brand-text" : "text-rs-text"}`}>{lane.title}</div>
-                      </div>
-                      <span data-item-count className="shrink-0 rounded-full border border-rs-border bg-rs-card px-2.5 py-0.5 text-xs font-bold text-rs-text-faint">
+                      <p className={`rs-eyebrow min-w-0 ${lane.current ? "text-rs-t-orange" : ""}`}>
+                        <span aria-hidden="true" className={`rs-dot ${lane.current ? "" : lane.virtual ? "rs-dot-blue" : "rs-dot-violet"}`} />
+                        <span data-lane-title>{lane.title}</span>
+                      </p>
+                      <span data-item-count className={`${lane.current ? "rs-chip rs-chip-orange" : "rs-chip"} shrink-0`}>
                         {weekItemCount(lane.items.length)}
                       </span>
                     </div>
 
+                    {/* How much of the week is done, from its own items (src/lib/week-progress.ts). */}
+                    {progress.total > 0 && (
+                      <div data-week-progress className="flex items-center gap-3">
+                        <span className="shrink-0 text-xs text-rs-text-faint">{weekDoneCount(progress.done, progress.total)}</span>
+                        <div aria-hidden="true" className="rs-bar flex-1">
+                          <i style={{ width: `${progress.percent}%` }} />
+                        </div>
+                      </div>
+                    )}
+
                     {/* A week keeps the order it was given (sort_order), the one the Dashboard and Frontlights read too. The
                         padding on top keeps the orange line over the first card inside the scrolling list. */}
                     <div data-drag-scroll="y" className="-mt-2.5 flex flex-col gap-3 pt-2.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                      {lane.items.length === 0 && canEdit && (
+                        <div className="grid min-h-[160px] flex-1 place-items-center rounded-[14px] border border-dashed border-rs-border text-[13px] text-rs-text-faint">
+                          {ROADMAP.dropHere}
+                        </div>
+                      )}
                       {lane.items.map((item) => (
                         <WeekCard
                           key={item.id}
@@ -412,7 +447,8 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                       ))}
                     </div>
                   </DropZone>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -423,7 +459,8 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                 are hidden. Unlike the weeks, it is no scrolling area: a long word or link in a title or a description (an
                 issue's body) breaks anywhere, or it would widen the whole page on a narrow phone. */}
             <div data-kanban className="grid grid-cols-1 items-start gap-4 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-5">
-              <div role="tablist" aria-label="Kanban" className="flex gap-2 lg:hidden">
+              {/* A segmented control (.rs-seg): the picked tab carries aria-selected, which lights it. */}
+              <div role="tablist" aria-label="Kanban" className="rs-seg flex w-full lg:hidden">
                 {KANBAN_TABS.map((t) => (
                   <button
                     key={t.id}
@@ -433,12 +470,10 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                     aria-selected={shown === t.id}
                     aria-controls={`kanban-${t.id}`}
                     onClick={() => setTab(t.id)}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-[10px] border px-3 py-2 text-[13px] font-bold ${
-                      shown === t.id ? "border-rs-brand bg-rs-brand-soft text-rs-brand-text" : "border-rs-border bg-rs-card text-rs-text-soft"
-                    }`}
+                    className="flex min-h-10 flex-1 items-center justify-center gap-2 text-[13px]"
                   >
                     {t.label}
-                    <span className="text-[12px] text-rs-text-faint">{counts[t.id]}</span>
+                    <span className="font-mono text-[12px] text-rs-text-faint">{counts[t.id]}</span>
                   </button>
                 ))}
               </div>
@@ -458,21 +493,22 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                   e.preventDefault();
                   moveToLane(KANBAN);
                 }}
-                className={(lit) => `${columnClass("open", shown)} min-w-0 flex-col gap-3 rounded-2xl border bg-rs-lane p-4 ${lit ? "border-rs-brand" : "border-rs-border"}`}
+                className={(lit) => `${columnClass("open", shown)} rs-panel min-w-0 flex-col gap-4 p-4 sm:p-[22px] ${lit ? "border-rs-brand" : ""}`}
               >
-                <div className="flex items-center justify-between">
-                  <span className={badgeClass("neutral")}>Open</span>
-                  <span className="text-[13px] font-bold text-rs-text-faint">{kanban.open.length}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="rs-chip">Open</span>
+                  <span className="font-mono text-xs font-semibold text-rs-text-faint">{kanban.open.length}</span>
                 </div>
-                {canEdit && (
-                  <button
-                    onClick={addItem}
-                    className="rounded-[10px] border border-dashed border-rs-border bg-rs-card p-2.5 text-[13px] font-bold text-rs-text-soft"
-                  >
-                    {ROADMAP.newItem}
-                  </button>
-                )}
-                <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-3.5 sm:grid-cols-2">
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={addItem}
+                      className="flex min-h-14 items-center justify-center self-start rounded-2xl border border-dashed border-rs-border text-[13px] font-bold text-rs-t-orange hover:bg-rs-hover sm:min-h-[120px]"
+                    >
+                      {ROADMAP.newItem}
+                    </button>
+                  )}
                   {kanban.open.map((card) =>
                     card.item ? (
                       <ItemCard key={card.item.id} {...cardProps(card.item, "open", card.week?.laneId ?? laneOf(card.item.id))} weekLabel={card.week?.label ?? null} />
@@ -487,24 +523,28 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
               <section
                 id="kanban-done"
                 data-kanban-column="done"
-                className={`${columnClass("done", shown)} min-w-0 flex-col gap-3 rounded-2xl border border-rs-border bg-rs-lane p-4`}
+                className={`${columnClass("done", shown)} rs-panel min-w-0 flex-col gap-3 p-4 sm:p-[22px]`}
               >
-                <div className="flex items-center justify-between">
-                  <span className={badgeClass("green")}>Done</span>
-                  <span className="text-[13px] font-bold text-rs-text-faint">{done.length}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="rs-chip rs-chip-green">Done</span>
+                    <span className="font-mono text-xs font-semibold text-rs-text-faint">{done.length}</span>
+                  </div>
+                  {kanban.done.all.length > kanban.done.recent.length && (
+                    <button type="button" onClick={() => setAllDone((v) => !v)} className="rs-btn rs-btn-sm">
+                      {allDone ? showRecentDone(DONE_WINDOW_DAYS) : showAllDone(kanban.done.all.length)}
+                    </button>
+                  )}
                 </div>
                 <span className="text-[12px] text-rs-text-faint">
                   {allDone ? ROADMAP.allDone : recentDone(DONE_WINDOW_DAYS)}
                 </span>
-                {done.map((issue) => (
-                  <IssueCard key={issue.url} issue={issue} />
-                ))}
+                <div className="flex flex-col gap-2.5">
+                  {done.map((issue) => (
+                    <IssueCard key={issue.url} issue={issue} />
+                  ))}
+                </div>
                 {done.length === 0 && <div className="p-2.5 text-[13px] text-rs-text-faint">{ROADMAP.noIssuesHere}</div>}
-                {kanban.done.all.length > kanban.done.recent.length && (
-                  <button onClick={() => setAllDone((v) => !v)} className="self-start py-1 text-xs font-bold text-rs-brand-text">
-                    {allDone ? showRecentDone(DONE_WINDOW_DAYS) : showAllDone(kanban.done.all.length)}
-                  </button>
-                )}
               </section>
             </div>
 
@@ -530,10 +570,10 @@ function IssueCard({ issue }: { issue: KanbanIssue }) {
       target="_blank"
       rel="noreferrer"
       data-issue-card
-      className="block rounded-[10px] border border-rs-border bg-rs-card p-2.5 text-[13px] text-rs-text hover:opacity-80"
+      className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-[14px] border border-rs-line-soft bg-rs-inset px-4 py-3 text-[13px] font-semibold text-rs-text hover:border-rs-border hover:bg-rs-hover"
     >
-      {issue.title}
-      <div className="mt-0.5 font-mono text-[11px] text-rs-text-faint">{issue.ref}</div>
+      <span className="min-w-0 flex-[1_1_200px]">{issue.title}</span>
+      <span className="font-mono text-xs font-semibold text-rs-text-faint">{issue.ref}</span>
     </a>
   );
 }
