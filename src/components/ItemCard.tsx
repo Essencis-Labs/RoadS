@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Effort, Prioridade, Produto, RoadmapItem } from "@/lib/types";
 import { isStack, isTipo, PRIORIDADES, STACKS, TIPO_LABELS, TIPOS, type Stack, type Tipo } from "@/lib/issue-fields";
-import { badgeClass, effortTone, prioridadeTone, produtoTone } from "@/lib/tones";
+import { effortTone, prioridadeTone, produtoTone } from "@/lib/tones";
+import { chipClass } from "@/lib/chips";
 import { assigneeNames } from "@/lib/assignee-sync";
 import { extractResumo, type SelectorStatus } from "@/lib/bilateral-sync";
 import { ACTION, FIELD } from "@/lib/text/common";
@@ -24,6 +25,13 @@ export type EditDraft = {
 };
 
 const STATUSES: SelectorStatus[] = ["Open", "Development", "Blocker", "Done"];
+
+// The fields of the edit form, styled like the inputs of the new look (sunken, rounded); 16px on a phone, so iOS
+// doesn't zoom in on focus.
+const FIELD_LABEL = "text-[11px] font-semibold text-rs-text-soft";
+const INPUT =
+  "min-h-10 rounded-[10px] border border-rs-border bg-rs-inset px-3 text-base text-rs-text placeholder:text-rs-text-faint sm:min-h-9 sm:text-[13px]";
+const SELECT = `${INPUT} px-2.5 font-semibold`;
 
 /** The profiles to pick from, plus any login already assigned that no profile has (shown as the login). */
 function assigneeChoices(people: { login: string; name: string }[], current: string[]) {
@@ -51,11 +59,11 @@ function ClampedText({ text }: { text: string }) {
   // A fragment, so the text stays the card's own <p> (the e2e reads a card's description as [data-item-id] > p).
   return (
     <>
-      <p ref={ref} data-desc={open ? "open" : "folded"} className={`text-[13px] leading-snug text-rs-text-soft ${open ? "" : "line-clamp-3"}`}>
+      <p ref={ref} data-desc={open ? "open" : "folded"} className={`m-0 text-[12.5px] leading-normal text-rs-text-soft ${open ? "" : "line-clamp-3"}`}>
         {text}
       </p>
       {(overflows || open) && (
-        <button type="button" data-desc-toggle onClick={() => setOpen(!open)} className="-mt-1 self-start text-xs font-bold text-rs-brand-text">
+        <button type="button" data-desc-toggle onClick={() => setOpen(!open)} className="-mt-1 self-start text-xs font-bold text-rs-t-orange hover:underline">
           {open ? ROADMAP.showLess : ROADMAP.showMore}
         </button>
       )}
@@ -143,72 +151,72 @@ export function ItemCard({
       data-planned={weekLabel ? "" : undefined}
       className={`flex ${canDrag ? "cursor-move pointer-coarse:select-none pointer-coarse:[-webkit-user-drag:none]" : ""} ${
         lifted ? "opacity-40" : weekLabel ? "opacity-70" : ""
-      } relative min-w-0 flex-col gap-2.5 rounded-xl border border-rs-border bg-rs-card p-3.5 [overflow-wrap:anywhere]`}
+      } relative min-w-0 flex-col gap-2.5 rounded-2xl border border-rs-border bg-rs-panel-2 bg-[linear-gradient(180deg,var(--rs-hi),transparent)] p-3.5 text-rs-text [overflow-wrap:anywhere] sm:p-4`}
     >
-      {dropLine && <div data-drop-line aria-hidden="true" className="pointer-events-none absolute -top-2 left-0 right-0 h-1 -translate-y-1/2 rounded-full bg-rs-brand" />}
+      {dropLine && <div data-drop-line aria-hidden="true" className="pointer-events-none absolute -top-[7px] left-0 right-0 h-[3px] -translate-y-1/2 rounded-full bg-rs-brand shadow-[0_0_12px_#f17223]" />}
       {item.url ? (
-        <a href={item.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-rs-text">
-          {item.title}
-          {item.number ? ` #${item.number}` : ""} ↗
+        <a href={item.url} target="_blank" rel="noreferrer" className="text-sm font-bold leading-[1.35] text-rs-text hover:text-rs-t-orange">
+          {item.title}{" "}
+          <span className="font-mono text-xs font-semibold text-rs-text-faint">{item.number ? `#${item.number} ` : ""}↗</span>
         </a>
       ) : (
-        <span className="text-sm font-bold text-rs-text">{item.title}</span>
+        <span className="text-sm font-bold leading-[1.35] text-rs-text">{item.title}</span>
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
         {weekLabel && (
-          <span data-week-label className={badgeClass("brand")}>
+          <span data-week-label className={chipClass("brand")}>
             {weekLabel}
           </span>
         )}
-        <span className={badgeClass(produtoTone(item.produto))}>{item.produto}</span>
-        <span className={badgeClass(prioridadeTone(item.prioridade))}>{item.prioridade}</span>
-        <span className={badgeClass(effortTone(item.effort))}>{item.effort}</span>
-        {(item.status === "done" || item.state === "Done") && <span className={badgeClass("green")}>{ROADMAP.done}</span>}
-        {item.state === "Blocker" && <span className={badgeClass("red")}>Blocker</span>}
+        <span className={chipClass(produtoTone(item.produto))}>{item.produto}</span>
+        <span className={chipClass(prioridadeTone(item.prioridade))}>{item.prioridade}</span>
+        <span className={chipClass(effortTone(item.effort))}>{item.effort}</span>
+        {(item.status === "done" || item.state === "Done") && <span className={chipClass("green")}>{ROADMAP.done}</span>}
+        {item.state === "Blocker" && <span className={chipClass("red")}>Blocker</span>}
       </div>
 
       {shownDesc && <ClampedText key={shownDesc} text={shownDesc} />}
 
       {item.assignees && item.assignees.length > 0 && (
-        <p data-assignees-shown className="text-xs text-rs-text-soft">
-          <span className="font-bold text-rs-text-faint">{FIELD.assignees}:</span> {assigneeNames(item.assignees, peopleNames(people)).join(", ")}
+        <p data-assignees-shown className="m-0 text-xs text-rs-text-soft">
+          <span className="font-semibold text-rs-text-faint">{FIELD.assignees}:</span> {assigneeNames(item.assignees, peopleNames(people)).join(", ")}
         </p>
       )}
 
       {/* The card shows no Comments (issue #34): they go up to the issue, and are read there. "+ Comment" below still writes one. */}
 
       {isEditing && editDraft && (
-        <div className="flex flex-col gap-2 rounded-lg bg-rs-lane p-2.5">
+        <div className="flex flex-col gap-3 rounded-[14px] border border-rs-line-soft bg-rs-card p-3">
           {content && (
             <>
               <label className="flex flex-col gap-1">
-                <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.title}</span>
+                <span className={FIELD_LABEL}>{FIELD.title}</span>
                 <input
                   value={content.title}
                   onChange={(e) => setContent({ title: e.target.value })}
-                  className="rounded-lg border border-rs-border bg-rs-card px-2.5 py-2 text-base font-bold text-rs-text sm:text-xs"
+                  className={`${INPUT} font-semibold`}
                 />
               </label>
               {/* An item with an issue shows the issue's summary, which only GitHub changes (issue #28). */}
               {!item.url && (
                 <label className="flex flex-col gap-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.description}</span>
+                  <span className={FIELD_LABEL}>{FIELD.description}</span>
                   <textarea
                     value={content.description}
                     onChange={(e) => setContent({ description: e.target.value })}
                     rows={3}
-                    className="resize-y rounded-lg border border-rs-border bg-rs-card px-2.5 py-2 text-base text-rs-text sm:text-xs"
+                    className={`${INPUT} resize-y py-2.5 leading-normal`}
                   />
                 </label>
               )}
               <div className="flex gap-2">
                 <label className="flex flex-1 flex-col gap-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.type}</span>
+                  <span className={FIELD_LABEL}>{FIELD.type}</span>
                   <select
                     value={content.tipo}
                     onChange={(e) => isTipo(e.target.value) && setContent({ tipo: e.target.value })}
-                    className="rounded-lg border border-rs-border bg-rs-card px-2 py-1.5 text-base font-bold text-rs-text sm:text-xs"
+                    className={SELECT}
                   >
                     {TIPOS.map((t) => (
                       <option key={t} value={t}>
@@ -218,11 +226,11 @@ export function ItemCard({
                   </select>
                 </label>
                 <label className="flex flex-1 flex-col gap-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.stack}</span>
+                  <span className={FIELD_LABEL}>{FIELD.stack}</span>
                   <select
                     value={content.stack}
                     onChange={(e) => isStack(e.target.value) && setContent({ stack: e.target.value })}
-                    className="rounded-lg border border-rs-border bg-rs-card px-2 py-1.5 text-base font-bold text-rs-text sm:text-xs"
+                    className={SELECT}
                   >
                     {STACKS.map((s) => (
                       <option key={s} value={s}>
@@ -236,11 +244,11 @@ export function ItemCard({
           )}
           <div className="flex gap-2">
             <label className="flex flex-1 flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.priority}</span>
+              <span className={FIELD_LABEL}>{FIELD.priority}</span>
               <select
                 value={editDraft.prioridade}
                 onChange={(e) => onDraftChange({ ...editDraft, prioridade: e.target.value as Prioridade })}
-                className="rounded-lg border border-rs-border bg-rs-card px-2 py-1.5 text-base font-bold text-rs-text sm:text-xs"
+                className={SELECT}
               >
                 {PRIORIDADES.map((p) => (
                   <option key={p} value={p}>
@@ -250,11 +258,11 @@ export function ItemCard({
               </select>
             </label>
             <label className="flex flex-1 flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.effort}</span>
+              <span className={FIELD_LABEL}>{FIELD.effort}</span>
               <select
                 value={editDraft.effort}
                 onChange={(e) => onDraftChange({ ...editDraft, effort: e.target.value as Effort })}
-                className="rounded-lg border border-rs-border bg-rs-card px-2 py-1.5 text-base font-bold text-rs-text sm:text-xs"
+                className={SELECT}
               >
                 {EFFORTS.map((ef) => (
                   <option key={ef} value={ef}>
@@ -265,11 +273,11 @@ export function ItemCard({
             </label>
           </div>
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.status}</span>
+            <span className={FIELD_LABEL}>{FIELD.status}</span>
             <select
               value={editDraft.status}
               onChange={(e) => onDraftChange({ ...editDraft, status: e.target.value as SelectorStatus })}
-              className="rounded-lg border border-rs-border bg-rs-card px-2 py-1.5 text-base font-bold text-rs-text sm:text-xs"
+              className={SELECT}
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -280,12 +288,13 @@ export function ItemCard({
           </label>
           {editDraft.assignees && (people.length > 0 || editDraft.assignees.length > 0) && (
             <fieldset data-assignees className="flex flex-col gap-1">
-              <legend className="text-[10px] font-bold uppercase tracking-wide text-rs-text-faint">{FIELD.assignees}</legend>
+              <legend className={`${FIELD_LABEL} mb-1`}>{FIELD.assignees}</legend>
               <div className="flex flex-wrap gap-x-3 gap-y-1">
                 {assigneeChoices(people, editDraft.assignees).map((p) => (
-                  <label key={p.login} className="flex items-center gap-1.5 text-xs text-rs-text">
+                  <label key={p.login} className="flex min-h-8 items-center gap-2 text-[13px] text-rs-text">
                     <input
                       type="checkbox"
+                      className="size-4 accent-[#f17223]"
                       checked={editDraft.assignees!.includes(p.login)}
                       onChange={(e) =>
                         onDraftChange({
@@ -302,22 +311,22 @@ export function ItemCard({
               </div>
             </fieldset>
           )}
-          <div className="flex flex-wrap gap-1.5 sm:flex-nowrap">
+          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
             <input
               value={editDraft.note}
               onChange={(e) => onDraftChange({ ...editDraft, note: e.target.value })}
               aria-label={ROADMAP.newComment}
               placeholder={ROADMAP.commentPlaceholder}
-              className="w-full min-w-0 flex-grow rounded-lg sm:w-auto border border-rs-border bg-rs-card px-2.5 py-2 text-base text-rs-text sm:text-xs"
+              className={`${INPUT} w-full min-w-0 flex-grow sm:w-auto`}
             />
             <button
               onClick={onSaveEdit}
               disabled={!!content && !content.title.trim()}
-              className="shrink-0 whitespace-nowrap rounded-lg bg-rs-brand px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+              className="rs-btn rs-btn-primary rs-btn-sm shrink-0 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
             >
               {ACTION.save}
             </button>
-            <button onClick={onCancelEdit} className="shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-bold text-rs-text-soft">
+            <button onClick={onCancelEdit} className="rs-btn rs-btn-sm shrink-0 whitespace-nowrap">
               {ACTION.cancel}
             </button>
           </div>
@@ -325,8 +334,8 @@ export function ItemCard({
       )}
 
       {canDrag && !isEditing && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <button onClick={onStartEdit} className="py-1 text-xs font-bold text-rs-brand-text">
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={onStartEdit} className="rs-btn rs-btn-sm">
             {canEditContent ? ACTION.edit : ROADMAP.addComment}
           </button>
           {canDelete && (
@@ -334,7 +343,7 @@ export function ItemCard({
               onClick={() => {
                 if (window.confirm(deleteItemConfirm(item.title))) onDelete();
               }}
-              className="py-1 text-xs font-bold text-red-600 dark:text-red-400"
+              className="rs-btn rs-btn-sm border-[rgba(255,122,122,0.35)] bg-[rgba(255,122,122,0.06)] text-rs-t-red hover:bg-[rgba(255,122,122,0.14)]"
             >
               {ACTION.delete}
             </button>
@@ -346,7 +355,7 @@ export function ItemCard({
               value=""
               onChange={(e) => e.target.value && onMoveTo(e.target.value)}
               aria-label={ROADMAP.moveTo}
-              className="ml-auto min-w-0 max-w-[65%] rounded-lg border border-rs-border bg-rs-card px-2 py-1 text-base font-bold text-rs-text-soft sm:text-xs lg:hidden pointer-coarse:sr-only pointer-coarse:focus:not-sr-only"
+              className="ml-auto min-h-8 min-w-0 max-w-[65%] rounded-[10px] border border-rs-border bg-rs-inset px-2.5 text-base font-semibold text-rs-text-soft sm:text-xs lg:hidden pointer-coarse:sr-only pointer-coarse:focus:not-sr-only"
             >
               <option value="">{ROADMAP.moveToPlaceholder}</option>
               {moveTargets
