@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { AUTH_CARD, AUTH_ERROR, AUTH_FIELD, AUTH_INPUT, AUTH_LABEL, AUTH_SUBMIT, AUTH_TITLE, AuthShell } from "@/components/AuthCard";
 import { BrandMark } from "@/components/BrandMark";
+import { Orb } from "@/components/Orb";
 import { useRouter } from "next/navigation";
 import { touchActivity } from "@/lib/idle-storage";
 import { createClient } from "@/lib/supabase/client";
-import { AUTH } from "@/lib/text/account";
+import { AUTH, AUTH_HEAD } from "@/lib/text/account";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,50 +44,63 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-rs-bg p-6">
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-2xl border border-rs-border bg-rs-card p-8">
-        <BrandMark />
+    <AuthShell>
+      <div className={AUTH_CARD}>
+        <div className="flex items-center justify-between gap-3">
+          <BrandMark />
+          <Orb level={60} tone="violet" size="xs" />
+        </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold text-rs-text-soft">{AUTH.email}</span>
+        <div>
+          <p className="rs-eyebrow">
+            <span className="rs-dot" />
+            {AUTH_HEAD.welcomeBack}
+          </p>
+          <h1 className={AUTH_TITLE}>{AUTH.signIn}</h1>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
+          <label className={AUTH_FIELD}>
+            <span className={AUTH_LABEL}>{AUTH.email}</span>
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg border border-rs-border bg-rs-bg px-3.5 py-2.5 text-sm text-rs-text"
+              className={AUTH_INPUT}
             />
           </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold text-rs-text-soft">{AUTH.password}</span>
+          <label className={AUTH_FIELD}>
+            <span className={AUTH_LABEL}>{AUTH.password}</span>
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg border border-rs-border bg-rs-bg px-3.5 py-2.5 text-sm text-rs-text"
+              className={AUTH_INPUT}
             />
           </label>
 
-          {error && <p className="text-[13px] font-semibold text-red-600 dark:text-red-400">{error}</p>}
+          {error && (
+            <p role="alert" className={AUTH_ERROR}>
+              {error}
+            </p>
+          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-lg bg-rs-brand py-2.5 text-sm font-bold text-white disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={AUTH_SUBMIT}>
             {loading ? AUTH.signingIn : AUTH.signIn}
           </button>
         </form>
 
         <p className="text-center text-[13px] text-rs-text-soft">
           {AUTH.noAccount}{" "}
-          <Link href="/cadastro" className="font-bold text-rs-brand-text">
+          <Link href="/cadastro" className="font-bold text-rs-brand-text underline-offset-2 hover:underline">
             {AUTH.signUp}
           </Link>
         </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }

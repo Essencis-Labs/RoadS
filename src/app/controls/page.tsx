@@ -21,12 +21,8 @@ export default async function ControlsPage() {
     <div className="min-h-screen">
       <NavBar active="controls" role={viewer.role} avatar={viewer.avatar} showConfig={viewer.role === "admin"} showControls />
 
-      <div className="flex flex-col gap-6 p-4 sm:p-6 lg:gap-8 lg:p-10">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-extrabold text-rs-text sm:text-3xl">{CONTROLS.heading}</h1>
-          <p className="text-[15px] text-rs-text-soft">{CONTROLS.subtitle}</p>
-        </div>
-
+      {/* ControlS draws the page's own header (eyebrow, title, Add subscription) over its panels. */}
+      <div className="p-4 sm:p-6 lg:p-10">
         <ControlS initialVaultReady={vaultKey() !== null} />
       </div>
     </div>

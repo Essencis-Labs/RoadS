@@ -30,6 +30,7 @@ import {
   type SubscriptionInput,
 } from "@/lib/controls/subscription";
 import { CategoryDonut, ServiceBars } from "@/components/ControlsCharts";
+import { cardSwatch, statusChip } from "@/lib/controls/palette";
 import { ACTION } from "@/lib/text/common";
 import { CONTROLS, CYCLE_LABEL, STATUS_LABEL } from "@/lib/text/controls";
 
@@ -53,24 +54,26 @@ function useToday() {
   }, []);
 }
 
-function Card({ label, value, hint, accent }: { label: string; value: string; hint?: string; accent?: boolean }) {
+// A KPI panel: the eyebrow, the big number, a hint. The one that matters most (Monthly total) glows orange.
+function Card({ label, value, hint, accent, small }: { label: string; value: string; hint?: string; accent?: boolean; small?: boolean }) {
   return (
-    <div className={`flex flex-col gap-1 rounded-2xl border p-4 sm:p-5 ${accent ? "border-rs-brand/40 bg-rs-brand-soft" : "border-rs-border bg-rs-card"}`}>
-      <span className="text-[11px] font-bold uppercase tracking-wide text-rs-text-faint">{label}</span>
-      <span className={`text-2xl font-extrabold ${accent ? "text-rs-brand-text" : "text-rs-text"}`}>{value}</span>
-      {hint && <span className="text-xs text-rs-text-faint">{hint}</span>}
+    <div className={`rs-panel flex h-full flex-col ${accent ? "rs-panel-glow" : ""}`}>
+      <span className="rs-eyebrow">
+        {accent && <span className="rs-dot" />}
+        {label}
+      </span>
+      <span
+        className={`mt-3.5 break-words font-bold leading-none tracking-[-0.04em] tabular-nums ${small ? "text-[24px] sm:text-[28px]" : "text-[30px] sm:text-[34px]"} ${accent ? "text-rs-amber" : "text-rs-text"}`}
+      >
+        {value}
+      </span>
+      {hint && <span className="mt-2.5 text-xs text-rs-text-faint">{hint}</span>}
     </div>
   );
 }
 
 function StatusPill({ status }: { status: Subscription["status"] }) {
-  const tone =
-    status === "active"
-      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-      : status === "to_register"
-        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-        : "bg-rs-lane text-rs-text-soft";
-  return <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${tone}`}>{STATUS_LABEL[status]}</span>;
+  return <span className={statusChip(status)}>{STATUS_LABEL[status]}</span>;
 }
 
 type Sort = { key: SortKey; dir: SortDir } | null;
@@ -107,7 +110,7 @@ function SortHeader({ column, label, sort, onSort }: { column: SortKey; label: s
       role="menuitemradio"
       aria-checked={active === dir}
       onClick={() => pick(dir)}
-      className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-xs normal-case tracking-normal hover:bg-rs-lane ${active === dir ? "font-bold text-rs-brand-text" : "font-semibold text-rs-text"}`}
+      className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left font-sans text-xs normal-case tracking-normal hover:bg-rs-hover ${active === dir ? "font-bold text-rs-brand-text" : "font-semibold text-rs-text"}`}
     >
       <span>{text}</span>
       <span className="whitespace-nowrap font-normal text-rs-text-faint">{hint}</span>
@@ -123,21 +126,21 @@ function SortHeader({ column, label, sort, onSort }: { column: SortKey; label: s
         aria-expanded={open}
         data-sort-column={column}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-4 w-4 items-center justify-center rounded text-current hover:bg-rs-lane"
+        className={`inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-rs-hover ${active ? "text-rs-brand-text" : "text-current"}`}
       >
         <svg viewBox="0 0 10 10" className="h-2.5 w-2.5" fill="currentColor" aria-hidden="true">
           {active === "asc" ? <path d="M5 2 L9 7 H1 Z" /> : <path d="M1 3 H9 L5 8 Z" />}
         </svg>
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col gap-0.5 rounded-lg border border-rs-border bg-rs-card p-1 shadow-lg">
+        <div role="menu" className="absolute left-0 top-full z-20 mt-1.5 flex w-56 flex-col gap-0.5 rounded-xl border border-rs-border bg-rs-panel-2 p-1.5 shadow-rs">
           {option("asc", CONTROLS.sortAscending, CONTROLS.sortAscendingHint[kind])}
           {option("desc", CONTROLS.sortDescending, CONTROLS.sortDescendingHint[kind])}
           {active && (
             <button
               type="button"
               onClick={() => pick(null)}
-              className="w-full rounded-md px-2.5 py-1.5 text-left text-xs font-semibold normal-case tracking-normal text-rs-text-soft hover:bg-rs-lane"
+              className="min-h-9 w-full rounded-lg px-2.5 py-1.5 text-left font-sans text-xs font-semibold normal-case tracking-normal text-rs-text-soft hover:bg-rs-hover"
             >
               {CONTROLS.sortClear}
             </button>
@@ -148,9 +151,13 @@ function SortHeader({ column, label, sort, onSort }: { column: SortKey; label: s
   );
 }
 
-const panel = "flex flex-col gap-4 rounded-2xl border border-rs-border bg-rs-card p-4 sm:p-6";
-const field = "rounded-lg border border-rs-border bg-rs-bg px-3 py-2 text-sm text-rs-text";
-const label = "flex flex-col gap-1 text-xs font-bold uppercase tracking-wide text-rs-text-faint";
+const panel = "rs-panel flex flex-col gap-4";
+const panelTitle = "rs-eyebrow";
+const field =
+  "min-h-11 w-full rounded-xl border border-rs-border bg-rs-inset px-3.5 py-2 text-sm text-rs-text placeholder:text-rs-text-faint focus-visible:border-rs-brand disabled:opacity-60";
+const label = "flex min-w-0 flex-col gap-[7px] text-xs font-semibold text-rs-text-soft";
+const btn = "rs-btn rs-btn-sm whitespace-nowrap disabled:opacity-60";
+const btnDanger = `${btn} border-rs-red/40 bg-rs-red/5 text-rs-t-red hover:bg-rs-red/10`;
 
 // The vault cell: a password stays masked until the member reveals it, fetched on demand by its own action.
 function VaultCell({ sub, vaultReady }: { sub: Subscription; vaultReady: boolean }) {
@@ -182,24 +189,24 @@ function VaultCell({ sub, vaultReady }: { sub: Subscription; vaultReady: boolean
 
   return (
     <div className="flex items-center gap-2">
-      <code className="rounded bg-rs-lane px-2 py-1 font-mono text-xs text-rs-text">
+      <code className="rounded-md border border-rs-line-soft bg-rs-panel-2 px-2 py-1 font-mono text-xs text-rs-text">
         {revealed == null ? CONTROLS.vaultHidden : revealed || CONTROLS.none}
       </code>
       {revealed == null ? (
-        <button onClick={reveal} disabled={loading || !vaultReady} className="text-xs font-bold text-rs-brand-text disabled:opacity-50">
+        <button onClick={reveal} disabled={loading || !vaultReady} className={`${btn} min-h-[28px]`}>
           {CONTROLS.reveal}
         </button>
       ) : (
         <>
-          <button onClick={() => setRevealed(null)} className="text-xs font-bold text-rs-text-soft">
+          <button onClick={() => setRevealed(null)} className={`${btn} min-h-[28px]`}>
             {CONTROLS.hide}
           </button>
-          <button onClick={copy} className="text-xs font-bold text-rs-brand-text">
+          <button onClick={copy} className={`${btn} min-h-[28px] text-rs-brand-text`}>
             {copied ? CONTROLS.copied : CONTROLS.copy}
           </button>
         </>
       )}
-      {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
+      {error && <span className="text-xs font-semibold text-rs-t-red">{error}</span>}
     </div>
   );
 }
@@ -305,9 +312,12 @@ function SubscriptionForm({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 sm:p-6">
-      <div className="flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-rs-border bg-rs-card p-5 sm:p-7">
-        <h2 className="text-lg font-extrabold text-rs-text">{editing ? CONTROLS.editSubscription : CONTROLS.newSubscription}</h2>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[rgba(5,6,10,0.55)] p-4 backdrop-blur-sm sm:p-6">
+      <div role="dialog" aria-modal="true" aria-labelledby="controls-form-title" className="rs-panel flex w-full max-w-2xl flex-col gap-5">
+        <h2 id="controls-form-title" className={panelTitle}>
+          <span className="rs-dot rs-dot-violet" />
+          {editing ? CONTROLS.editSubscription : CONTROLS.newSubscription}
+        </h2>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className={`${label} sm:col-span-2`}>
@@ -414,23 +424,27 @@ function SubscriptionForm({
               placeholder={editing ? (editing.hasSecret ? CONTROLS.keepPassword : CONTROLS.setPassword) : CONTROLS.setPassword}
               disabled={!vaultReady}
             />
-            {!vaultReady && <span className="text-xs text-amber-600 dark:text-amber-400">{CONTROLS.vaultLocked}</span>}
+            {!vaultReady && <span className="text-xs font-semibold text-rs-t-amber">{CONTROLS.vaultLocked}</span>}
             {editing && editing.hasSecret && vaultReady && (
-              <label className="flex items-center gap-2 text-xs font-semibold text-rs-text-soft">
-                <input type="checkbox" checked={form.clearSecret} onChange={(e) => set("clearSecret", e.target.checked)} />
+              <label className="flex min-h-9 items-center gap-2 text-xs font-semibold text-rs-text-soft">
+                <input type="checkbox" className="h-4 w-4 accent-rs-brand" checked={form.clearSecret} onChange={(e) => set("clearSecret", e.target.checked)} />
                 {CONTROLS.clearPassword}
               </label>
             )}
           </div>
         </div>
 
-        {error && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-rs-t-red">
+            {error}
+          </p>
+        )}
 
-        <div className="flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-lg px-4 py-2 text-sm font-bold text-rs-text-soft">
+        <div className="flex justify-end gap-2.5">
+          <button onClick={onCancel} className="rs-btn">
             {ACTION.cancel}
           </button>
-          <button onClick={save} disabled={saving} className="rounded-lg bg-rs-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
+          <button onClick={save} disabled={saving} className="rs-btn rs-btn-primary disabled:opacity-60">
             {saving ? ACTION.saving : ACTION.save}
           </button>
         </div>
@@ -474,8 +488,11 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
 
   return (
     <section className={panel} data-card-manager>
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-rs-text-soft">{CONTROLS.cards}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <h2 className={panelTitle}>
+          <span className="rs-dot rs-dot-blue" />
+          {CONTROLS.cards}
+        </h2>
         {!draft && (
           <button
             type="button"
@@ -483,7 +500,7 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
               setError(null);
               setDraft({ id: null, label: "", last4: "", holder: "" });
             }}
-            className="rounded-lg border border-rs-border px-3 py-1.5 text-xs font-bold text-rs-brand-text"
+            className={btn}
           >
             {CONTROLS.addCard}
           </button>
@@ -492,12 +509,15 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
 
       {cards.length === 0 && !draft && <p className="text-sm text-rs-text-faint">{CONTROLS.noCards}</p>}
       {cards.length > 0 && (
-        <ul className="flex flex-col divide-y divide-rs-border">
-          {cards.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="text-sm text-rs-text">
-                <b>{c.label}</b> <span className="font-mono text-xs text-rs-text-soft">•••• {c.last4}</span>
-                {c.holder && <span className="ml-2 text-xs text-rs-text-faint">{c.holder}</span>}
+        <ul className="flex flex-col divide-y divide-rs-line-soft">
+          {cards.map((c, i) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+              <span className="flex min-w-0 items-center gap-3 text-sm text-rs-text">
+                <span aria-hidden="true" className="h-7 w-11 shrink-0 rounded-md shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]" style={{ background: cardSwatch(i) }} />
+                <span className="min-w-0">
+                  <b>{c.label}</b> <span className="font-mono text-xs text-rs-text-soft">•••• {c.last4}</span>
+                  {c.holder && <span className="ml-2 text-xs text-rs-text-faint">{c.holder}</span>}
+                </span>
               </span>
               <span className="flex gap-2">
                 <button
@@ -507,7 +527,7 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
                     setError(null);
                     setDraft({ id: c.id, label: c.label, last4: c.last4, holder: c.holder ?? "" });
                   }}
-                  className="rounded-lg border border-rs-border px-2.5 py-1.5 text-xs font-bold text-rs-text-soft"
+                  className={btn}
                 >
                   {ACTION.edit}
                 </button>
@@ -515,7 +535,7 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
                   type="button"
                   disabled={busy}
                   onClick={() => remove(c)}
-                  className="rounded-lg border border-rs-border px-2.5 py-1.5 text-xs font-bold text-red-600 disabled:opacity-60 dark:text-red-400"
+                  className={btnDanger}
                 >
                   {ACTION.delete}
                 </button>
@@ -526,7 +546,7 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
       )}
 
       {draft && (
-        <div className="flex flex-col gap-3 rounded-xl border border-rs-border p-4">
+        <div className="rs-tile flex flex-col gap-3">
           <span className="text-sm font-bold text-rs-text">{draft.id ? CONTROLS.editCard : CONTROLS.newCard}</span>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <label className={label}>
@@ -550,17 +570,21 @@ function CardManager({ cards, onChanged }: { cards: PaymentCard[]; onChanged: ()
             </label>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setDraft(null)} className="rounded-lg px-3 py-2 text-xs font-bold text-rs-text-soft">
+            <button type="button" onClick={() => setDraft(null)} className="rs-btn">
               {ACTION.cancel}
             </button>
-            <button type="button" onClick={save} disabled={busy} className="rounded-lg bg-rs-brand px-3 py-2 text-xs font-bold text-white disabled:opacity-60">
+            <button type="button" onClick={save} disabled={busy} className="rs-btn rs-btn-primary disabled:opacity-60">
               {busy ? ACTION.saving : ACTION.save}
             </button>
           </div>
         </div>
       )}
 
-      {error && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-rs-t-red">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
@@ -619,15 +643,41 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
     };
   }, [subs, today, cards]);
 
-  if (loadError) return <p className="text-sm text-red-600 dark:text-red-400">{CONTROLS.loadFailed}</p>;
-  if (!subs || !model) return <p className="text-sm text-rs-text-soft">{CONTROLS.loading}</p>;
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-3.5">
+      <div className="flex min-w-0 flex-col">
+        <p className="rs-eyebrow">{CONTROLS.subtitle}</p>
+        <h1 className="mt-1.5 text-[32px] font-bold leading-tight tracking-[-0.03em] text-rs-text sm:text-[40px]">{CONTROLS.heading}</h1>
+      </div>
+      {subs && model && (
+        <button onClick={() => setFormOpen({ editing: null })} className="rs-btn rs-btn-primary">
+          {CONTROLS.add}
+        </button>
+      )}
+    </div>
+  );
+
+  if (loadError || !subs || !model) {
+    return (
+      <div className="flex flex-col gap-6">
+        {header}
+        {loadError ? (
+          <p className="text-sm font-semibold text-rs-t-red">{CONTROLS.loadFailed}</p>
+        ) : (
+          <p className="text-sm text-rs-text-soft">{CONTROLS.loading}</p>
+        )}
+      </div>
+    );
+  }
 
   const currency = subs.find((s) => s.amount != null)?.currency ?? "BRL";
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-8">
+    <div className="flex flex-col gap-4">
+      <div className="mb-2">{header}</div>
+
       {/* KPI cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card label={CONTROLS.monthlyTotal} value={formatMoney(model.t.monthly, currency)} hint={CONTROLS.monthlyTotalHint} accent />
         <Card label={CONTROLS.annualTotal} value={formatMoney(model.t.annual, currency)} hint={CONTROLS.annualTotalHint} />
         <Card label={CONTROLS.activeCount} value={String(model.t.activeCount)} hint={CONTROLS.oneOffTotal + ": " + formatMoney(model.t.oneOffTotal, currency)} />
@@ -637,9 +687,9 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
               const sub = subs.find((s) => s.id === model.biggest!.id);
               if (sub?.accessUrl) window.open(sub.accessUrl, "_blank", "noopener,noreferrer");
             }}
-            className="text-left"
+            className="h-full rounded-[20px] text-left"
           >
-            <Card label={CONTROLS.biggestSpend} value={model.biggest.name} hint={formatMoney(model.biggest.monthly, currency)} />
+            <Card label={CONTROLS.biggestSpend} value={model.biggest.name} hint={formatMoney(model.biggest.monthly, currency)} small />
           </button>
         ) : (
           <Card label={CONTROLS.biggestSpend} value={CONTROLS.none} hint={CONTROLS.noPricedSub} />
@@ -649,23 +699,33 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
       {/* Charts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className={panel}>
-          <h2 className="text-sm font-bold uppercase tracking-wide text-rs-text-soft">{CONTROLS.byCategory}</h2>
+          <h2 className={panelTitle}>
+            <span className="rs-dot rs-dot-violet" />
+            {CONTROLS.byCategory}
+          </h2>
           <CategoryDonut slices={model.categories} currency={currency} />
         </section>
         <section className={panel}>
-          <h2 className="text-sm font-bold uppercase tracking-wide text-rs-text-soft">{CONTROLS.byService}</h2>
+          <h2 className={panelTitle}>
+            <span className="rs-dot" />
+            {CONTROLS.byService}
+          </h2>
           <ServiceBars bars={model.services} currency={currency} />
         </section>
       </div>
 
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
       {/* Spend by card */}
       <section className={panel}>
-        <h2 className="text-sm font-bold uppercase tracking-wide text-rs-text-soft">{CONTROLS.byCard}</h2>
+        <h2 className={panelTitle}>
+          <span className="rs-dot rs-dot-blue" />
+          {CONTROLS.byCard}
+        </h2>
         {model.cardSlices.length === 0 ? (
           <p className="text-sm text-rs-text-faint">{CONTROLS.noPricedSub}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {model.cardSlices.map((c) => {
+          <ul className="flex flex-col gap-2.5">
+            {model.cardSlices.map((c, i) => {
               const key = c.cardId ?? "none";
               const on = cardFilter === key;
               return (
@@ -675,17 +735,22 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
                     data-card-slice={key}
                     aria-pressed={on}
                     onClick={() => setCardFilter(on ? null : key)}
-                    className={`flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border px-4 py-3 text-left ${on ? "border-rs-brand/60 bg-rs-brand-soft" : "border-rs-border hover:bg-rs-lane"}`}
+                    className={`flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-rs-inset px-4 py-3 text-left ${on ? "border-rs-brand/50 shadow-[0_0_0_1px_rgba(241,114,35,0.12),0_0_24px_rgba(241,114,35,0.12)]" : "border-rs-line-soft hover:bg-rs-hover"}`}
                   >
-                    <span className="flex flex-col">
+                    <span
+                      aria-hidden="true"
+                      className="h-7 w-11 shrink-0 rounded-md shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+                      style={{ background: c.cardId ? cardSwatch(i) : "var(--rs-track)" }}
+                    />
+                    <span className="flex min-w-0 flex-[1_1_160px] flex-col">
                       <span className="font-bold text-rs-text">
                         {c.label}
                         {c.last4 && <span className="ml-2 font-mono text-xs font-semibold text-rs-text-soft">•••• {c.last4}</span>}
                       </span>
                       {c.holder && <span className="text-xs text-rs-text-faint">{c.holder}</span>}
                     </span>
-                    <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                      <span className="font-extrabold text-rs-text">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[13px] tabular-nums">
+                      <span className="font-bold text-rs-text">
                         {formatMoney(c.monthly, currency)} <span className="text-xs font-semibold text-rs-text-faint">{CONTROLS.perMonth}</span>
                       </span>
                       <span className="text-rs-text-soft">
@@ -696,7 +761,7 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
                           {formatMoney(c.oneOffTotal, currency)} <span className="text-xs text-rs-text-faint">{CONTROLS.oneOff}</span>
                         </span>
                       )}
-                      <span className="text-xs font-semibold text-rs-text-faint">{CONTROLS.servicesCount(c.count)}</span>
+                      <span className="rs-chip">{CONTROLS.servicesCount(c.count)}</span>
                     </span>
                   </button>
                 </li>
@@ -708,7 +773,10 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
 
       {/* Upcoming renewals */}
       <section className={panel}>
-        <h2 className="text-sm font-bold uppercase tracking-wide text-rs-text-soft">{CONTROLS.upcomingRenewals}</h2>
+        <h2 className={panelTitle}>
+          <span className="rs-dot" />
+          {CONTROLS.upcomingRenewals}
+        </h2>
         {model.renewals.length === 0 ? (
           <p className="text-sm text-rs-text-faint">{CONTROLS.noRenewals}</p>
         ) : (
@@ -716,76 +784,76 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
             {model.renewals.map((r) => {
               const sub = subs.find((s) => s.id === r.id);
               const inner = (
-                <span className="flex items-center gap-2 rounded-xl border border-rs-brand/40 bg-rs-brand-soft px-3 py-2 text-sm">
-                  <span className="font-bold text-rs-brand-text">{r.name}</span>
-                  <span className="text-xs font-semibold text-rs-text-soft">
-                    {r.daysUntil === 0 ? CONTROLS.dueToday : CONTROLS.dueInDays(r.daysUntil)} · {r.date}
-                  </span>
+                <span className="rs-chip rs-chip-orange whitespace-normal py-1.5 leading-snug">
+                  {r.name} · {r.daysUntil === 0 ? CONTROLS.dueToday : CONTROLS.dueInDays(r.daysUntil)} · {r.date}
                 </span>
               );
               return sub?.accessUrl ? (
-                <a key={r.id} href={sub.accessUrl} target="_blank" rel="noopener noreferrer">
-                  {inner}
-                </a>
+                <li key={r.id}>
+                  <a href={sub.accessUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full hover:brightness-110">
+                    {inner}
+                  </a>
+                </li>
               ) : (
-                <span key={r.id}>{inner}</span>
+                <li key={r.id} className="inline-flex">{inner}</li>
               );
             })}
           </ul>
         )}
       </section>
+      </div>
 
       {/* List */}
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-extrabold text-rs-text">{CONTROLS.subscriptions}</h2>
-            {cardFilter != null && (
-              <span className="flex items-center gap-2 rounded-lg bg-rs-brand-soft px-2.5 py-1 text-xs font-semibold text-rs-brand-text">
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <h2 className={panelTitle}>
+            <span className="rs-dot" />
+            {CONTROLS.subscriptions}
+          </h2>
+          {cardFilter != null && (
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="rs-chip rs-chip-orange">
                 {CONTROLS.filterByCard(cardFilter === "none" ? CONTROLS.noCard : (cardLabel.get(cardFilter) ?? CONTROLS.noCard))}
-                <button type="button" onClick={() => setCardFilter(null)} className="font-bold underline">
-                  {CONTROLS.clearFilter}
-                </button>
               </span>
-            )}
-          </div>
-          <button onClick={() => setFormOpen({ editing: null })} className="rounded-lg bg-rs-brand px-4 py-2 text-sm font-bold text-white">
-            {CONTROLS.add}
-          </button>
+              <button type="button" onClick={() => setCardFilter(null)} className={btn}>
+                {CONTROLS.clearFilter}
+              </button>
+            </span>
+          )}
         </div>
 
         {subs.length === 0 ? (
           <p className="text-sm text-rs-text-soft">{CONTROLS.empty}</p>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-rs-border bg-rs-card">
-            <table className="w-full min-w-[1040px] text-left text-sm">
+          <div className="overflow-x-auto rounded-2xl border border-rs-line-soft bg-rs-inset">
+            <table className="w-full min-w-[1080px] border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-rs-border text-[11px] font-bold uppercase tracking-wide text-rs-text-faint">
-                  <th className="px-4 py-3">
+                <tr className="border-b border-rs-border font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-rs-text-faint">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="name" label={CONTROLS.name} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="category" label={CONTROLS.category} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="amount" label={CONTROLS.amount} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="billingCycle" label={CONTROLS.billingCycle} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="nextChargeDate" label={CONTROLS.nextChargeDate} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="status" label={CONTROLS.status} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="card" label={CONTROLS.card} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">
+                  <th className="whitespace-nowrap px-4 py-3">
                     <SortHeader column="login" label={CONTROLS.loginIdentifier} sort={sort} onSort={setSort} />
                   </th>
-                  <th className="px-4 py-3">{CONTROLS.password}</th>
+                  <th className="whitespace-nowrap px-4 py-3">{CONTROLS.password}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -793,32 +861,32 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
                 {rows.map((s) => {
                   const days = model.renewalDays.get(s.id);
                   return (
-                    <tr key={s.id} className={`border-b border-rs-border last:border-0 ${days != null ? "bg-rs-brand-soft/50" : ""}`}>
-                      <td className="px-4 py-3">
+                    <tr key={s.id} className={`border-b border-rs-line-soft last:border-0 ${days != null ? "bg-rs-brand/5" : ""}`}>
+                      <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
                           {s.accessUrl ? (
-                            <a href={s.accessUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-rs-text hover:text-rs-brand-text">
+                            <a href={s.accessUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-rs-text underline-offset-2 hover:text-rs-brand-text hover:underline">
                               {s.name}
                             </a>
                           ) : (
-                            <span className="font-semibold text-rs-text">{s.name}</span>
+                            <span className="font-bold text-rs-text">{s.name}</span>
                           )}
                           {days != null && (
-                            <span className="rounded-md bg-rs-brand px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            <span className="rs-chip rs-chip-orange">
                               {days === 0 ? CONTROLS.dueToday : CONTROLS.dueInDays(days)}
                             </span>
                           )}
                         </div>
                         {s.notes && <div className="mt-0.5 max-w-xs truncate text-xs text-rs-text-faint">{s.notes}</div>}
                       </td>
-                      <td className="px-4 py-3 text-rs-text-soft">{s.category ?? CONTROLS.none}</td>
-                      <td className="px-4 py-3 font-semibold text-rs-text">{s.amount == null ? CONTROLS.none : formatMoney(s.amount, s.currency)}</td>
-                      <td className="px-4 py-3 text-rs-text-soft">{CYCLE_LABEL[s.billingCycle]}</td>
-                      <td className="px-4 py-3 text-rs-text-soft">{s.nextChargeDate ?? (s.billingDay != null ? `Day ${s.billingDay}` : CONTROLS.none)}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5 text-rs-text-soft">{s.category ?? CONTROLS.none}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono font-semibold tabular-nums text-rs-text">{s.amount == null ? CONTROLS.none : formatMoney(s.amount, s.currency)}</td>
+                      <td className="px-4 py-3.5 text-rs-text-soft">{CYCLE_LABEL[s.billingCycle]}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-rs-text-soft">{s.nextChargeDate ?? (s.billingDay != null ? `Day ${s.billingDay}` : CONTROLS.none)}</td>
+                      <td className="px-4 py-3.5">
                         <StatusPill status={s.status} />
                       </td>
-                      <td className="px-4 py-3 text-xs text-rs-text-soft">
+                      <td className="px-4 py-3.5 text-xs text-rs-text-soft">
                         {s.paymentCardId && cardLabel.has(s.paymentCardId) ? (
                           <span title={cardLabel.get(s.paymentCardId)} className="whitespace-nowrap font-mono">
                             •••• {cards.find((c) => c.id === s.paymentCardId)?.last4}
@@ -827,18 +895,18 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
                           CONTROLS.none
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-rs-text-soft">
+                      <td className="px-4 py-3.5 font-mono text-xs text-rs-text-soft">
                         <div className="max-w-[160px] truncate">{s.loginIdentifier ?? s.loginEmail ?? CONTROLS.none}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <VaultCell sub={s} vaultReady={vaultReady} />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <div className="flex justify-end gap-2">
-                          <button onClick={() => setFormOpen({ editing: s })} className="rounded-lg border border-rs-border px-2.5 py-1.5 text-xs font-bold text-rs-text-soft">
+                          <button onClick={() => setFormOpen({ editing: s })} className={btn}>
                             {ACTION.edit}
                           </button>
-                          <button onClick={() => setDeleting(s)} className="rounded-lg border border-rs-border px-2.5 py-1.5 text-xs font-bold text-red-600 dark:text-red-400">
+                          <button onClick={() => setDeleting(s)} className={btnDanger}>
                             {ACTION.delete}
                           </button>
                         </div>
@@ -869,15 +937,15 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
       )}
 
       {deleting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
-          <div className="flex w-full max-w-sm flex-col gap-3 rounded-2xl border border-rs-border bg-rs-card p-6">
-            <p className="text-sm text-rs-text">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(5,6,10,0.55)] p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label={`${ACTION.delete} ${deleting.name}`} className="rs-panel flex w-full max-w-md flex-col gap-4 border-rs-red/40">
+            <p className="text-[15px] leading-relaxed text-rs-text">
               {CONTROLS.confirmDeleteBefore}
               <b>{deleting.name}</b>
               {CONTROLS.confirmDeleteAfter}
             </p>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDeleting(null)} className="rounded-lg px-3 py-2 text-xs font-bold text-rs-text-soft">
+            <div className="flex justify-end gap-2.5">
+              <button onClick={() => setDeleting(null)} className="rs-btn">
                 {ACTION.cancel}
               </button>
               <button
@@ -889,7 +957,7 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
                     reload();
                   })
                 }
-                className="rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+                className="rs-btn border-rs-red/40 bg-rs-red/10 text-rs-t-red hover:bg-rs-red/15 disabled:opacity-60"
               >
                 {ACTION.delete}
               </button>
