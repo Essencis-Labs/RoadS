@@ -10,6 +10,8 @@ export const RESUMO_NAME = "Report";
 export const RESUMO = {
   pageTitle: `RoadS — ${RESUMO_NAME}`,
   heading: RESUMO_NAME,
+  /** The mono label over the heading. */
+  eyebrow: "Summary for the board",
   intro: "GeoCloud progress.",
   introReadOnly: "GeoCloud progress. Read only.",
   loadFailed: "The report could not be loaded right now. Reload the page in a moment.",
@@ -38,6 +40,8 @@ export const WEEK = {
   back: `← ${RESUMO_NAME}`,
   sections: "Week sections",
   fullScreen: "Full screen",
+  /** Under the cover on a phone, where each section fills the screen. */
+  swipeHint: "Swipe up · one section per screen",
   exitFullScreen: "Exit full screen",
   heading: (product: string) => `${product}: the week's progress`,
   period: (label: string) => `Period: ${label}`,

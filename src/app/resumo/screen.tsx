@@ -7,19 +7,18 @@ import type { Viewer } from "@/lib/viewer";
 import { groupByWeek } from "@/lib/progress/week";
 import { canReview, type ReportLoad, type SentSummary } from "./data";
 
-const panel = "flex flex-col gap-2.5 rounded-2xl border border-rs-border bg-rs-card p-4 sm:p-6";
-
 function SentLink({ item, currentId }: { item: SentSummary; currentId: string | null }) {
+  const current = item.id === currentId;
   return (
     <Link
       href={`/resumo/${item.id}`}
-      aria-current={item.id === currentId ? "page" : undefined}
-      className={`flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5 text-sm hover:text-rs-brand-text ${
-        item.id === currentId ? "font-bold text-rs-brand-text" : "text-rs-text"
+      aria-current={current ? "page" : undefined}
+      className={`flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-xl px-3 py-2 text-[13px] hover:bg-rs-hover ${
+        current ? "bg-rs-hover text-rs-t-orange" : "text-rs-text"
       }`}
     >
-      <span className="font-semibold">{reportPeriodLabel({ start: item.period_start, end: item.period_end }, "en")}</span>
-      <span className="text-[13px] text-rs-text-faint">{RESUMO.sentOn(formatStamp(item.sent_at))}</span>
+      <span className="font-bold">{reportPeriodLabel({ start: item.period_start, end: item.period_end }, "en")}</span>
+      <span className="text-rs-text-faint">{RESUMO.sentOn(formatStamp(item.sent_at))}</span>
     </Link>
   );
 }
@@ -28,42 +27,45 @@ function SentLink({ item, currentId }: { item: SentSummary; currentId: string | 
 // the whole week at the scrum; a week with one report so far has it right under that report.
 function SentList({ sent, currentId }: { sent: { list: SentSummary[]; failed: boolean }; currentId: string | null }) {
   if (sent.failed) {
-    return <p className="text-[13px] text-rs-text-faint">{RESUMO.sentListFailed}</p>;
+    return (
+      <p role="status" className="rs-panel text-[13px] text-rs-text-soft">
+        {RESUMO.sentListFailed}
+      </p>
+    );
   }
   if (sent.list.length === 0) return null;
   return (
-    <section aria-labelledby="resumo-enviados" className={panel}>
-      <h2 id="resumo-enviados" className="text-[13px] font-bold uppercase tracking-wide text-rs-text-soft">
+    <section aria-labelledby="resumo-enviados" className="rs-panel flex flex-col">
+      <h2 id="resumo-enviados" className="rs-eyebrow mb-2">
+        <span className="rs-dot rs-dot-green" />
         {RESUMO.sentHeading}
       </h2>
-      <div className="flex flex-col gap-3">
-        {groupByWeek(sent.list).map((week) => {
-          const middle = Math.ceil(week.items.length / 2);
-          const present = (
-            <li key="present" className="flex justify-center py-1.5">
-              <Link
-                href={`/resumo/semana/${week.start}`}
-                data-present-week={week.start}
-                className="rounded-lg bg-rs-brand px-4 py-2 text-sm font-bold text-white hover:opacity-90"
-              >
-                <span aria-hidden="true">▶ </span>
-                {RESUMO.presentWeek}
-              </Link>
-            </li>
-          );
-          const items = week.items.map((item) => (
-            <li key={item.id} className="border-t border-rs-bg first:border-t-0">
-              <SentLink item={item} currentId={currentId} />
-            </li>
-          ));
-          return (
-            <div key={week.start} data-week-group={week.start} className="rounded-xl border border-rs-border px-3 py-2">
-              <h3 className="text-[12px] font-bold uppercase tracking-wide text-rs-text-faint">{week.label}</h3>
-              <ul className="flex flex-col">{[...items.slice(0, middle), present, ...items.slice(middle)]}</ul>
-            </div>
-          );
-        })}
-      </div>
+      {groupByWeek(sent.list).map((week) => {
+        const middle = Math.ceil(week.items.length / 2);
+        const present = (
+          <li key="present" className="flex justify-center py-1.5">
+            <Link
+              href={`/resumo/semana/${week.start}`}
+              data-present-week={week.start}
+              className="rs-btn rs-btn-sm min-h-11 border-[rgba(241,114,35,0.5)] bg-[rgba(241,114,35,0.1)] text-rs-t-orange hover:bg-[rgba(241,114,35,0.18)] sm:min-h-8"
+            >
+              <span aria-hidden="true">▶</span>
+              {RESUMO.presentWeek}
+            </Link>
+          </li>
+        );
+        const items = week.items.map((item) => (
+          <li key={item.id}>
+            <SentLink item={item} currentId={currentId} />
+          </li>
+        ));
+        return (
+          <div key={week.start} data-week-group={week.start} className="flex flex-col gap-1.5 border-t border-rs-line-soft py-3.5 first-of-type:border-t-0">
+            <h3 className="rs-eyebrow px-3">{week.label}</h3>
+            <ul className="flex flex-col">{[...items.slice(0, middle), present, ...items.slice(middle)]}</ul>
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -94,26 +96,27 @@ export function ResumoScreen({
     <div className="min-h-screen">
       <NavBar active="resumo" role={viewer.role} avatar={viewer.avatar} showConfig={viewer.role === "admin"} showControls={showControls} />
 
-      <div className="flex flex-col gap-6 p-4 sm:p-6 lg:p-10">
+      <div className="mx-auto flex w-full max-w-[1480px] flex-col gap-4 p-4 sm:gap-5 sm:p-6 lg:p-10">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-extrabold text-rs-text sm:text-3xl">{RESUMO.heading}</h1>
-          <p className="max-w-3xl text-[15px] text-rs-text-soft">
-            {reviewer ? RESUMO.intro : RESUMO.introReadOnly}
-          </p>
+          <p className="rs-eyebrow">{RESUMO.eyebrow}</p>
+          <h1 className="text-[30px] font-bold leading-tight tracking-[-0.03em] text-rs-text sm:text-[40px]">{RESUMO.heading}</h1>
+          <p className="max-w-3xl text-sm text-rs-text-soft">{reviewer ? RESUMO.intro : RESUMO.introReadOnly}</p>
         </div>
 
         {failed ? (
-          <p role="alert" className={`${panel} text-sm text-rs-text-soft`}>
+          <p role="alert" className="rs-panel flex items-center gap-3 border-[rgba(255,122,122,0.4)] text-sm text-rs-text">
+            <span className="rs-dot rs-dot-red" />
             {RESUMO.loadFailed}
           </p>
         ) : !row ? (
-          <p data-report-empty className={`${panel} text-sm text-rs-text-soft`}>
+          <p data-report-empty className="rs-panel py-10 text-center text-sm text-rs-text-soft">
             {reviewer ? RESUMO.emptyDraft : RESUMO.emptySent}
           </p>
         ) : (
           <>
             {reviewer && isCurrentView && row.status === "sent" && (
-              <p className="rounded-xl border border-rs-border bg-rs-brand-soft px-4 py-3 text-[13px] text-rs-text">
+              <p className="rs-tile flex items-center gap-3 border-[rgba(241,114,35,0.38)] bg-[rgba(241,114,35,0.08)] px-4 py-3 text-[13px] text-rs-text">
+                <span className="rs-dot" />
                 {RESUMO.latestSent}
               </p>
             )}
