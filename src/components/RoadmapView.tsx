@@ -19,9 +19,9 @@ import { columnClass, KANBAN_TABS, shownTab, type KanbanTab } from "@/lib/kanban
 import { moveItem } from "@/lib/roadmap-move";
 import { brakeMessage, roadmapSyncMessage, syncFailureMessage } from "@/lib/sync-message";
 import { badgeClass } from "@/lib/tones";
-import { MAX_ITEMS_PER_SPRINT, type Lane, type RoadmapGroup, type RoadmapItem, type ViewAs } from "@/lib/types";
+import { type Lane, type RoadmapGroup, type RoadmapItem, type ViewAs } from "@/lib/types";
 import type { Viewer } from "@/lib/viewer";
-import { elimsNote, recentDone, ROADMAP, showAllDone, showRecentDone } from "@/lib/text/roadmap";
+import { elimsNote, moveTargetLabel, recentDone, ROADMAP, showAllDone, showRecentDone, weekItemCount } from "@/lib/text/roadmap";
 
 /** Where a card being edited is: an item planned in a week shows in the week and in the Kanban's Open, and only the
  *  copy whose "Edit" was pressed opens. */
@@ -148,8 +148,7 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
   const canEdit = activeView === "scrum_master";
 
   // Drop targets call this with the dragged item; the "Move to" select on each card (touch
-  // screens have no HTML drag and drop) passes its item directly. Moving into a full sprint is
-  // allowed on purpose: the sprint shows n/4 and a warning until the overflow is moved out.
+  // screens have no HTML drag and drop) passes its item directly. A week holds as many items as it is given.
   // In a week the item goes right before the card it was dropped on (`beforeId`), else last (src/lib/roadmap-move.ts).
   // A card of the Kanban's Open is its item, wherever that is: dropped on a week, the item is planned there (or moved
   // there from the week it was planned in), and its card stays in Open, labelled with the week.
@@ -204,7 +203,7 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
   const currentWeek = lanes.find((l) => l.current)?.id ?? null;
 
   // A card goes to a week; a card in a week can also go back to the Kanban, unplanned the way a drop on Open does it.
-  const moveTargets = lanes.map((l) => ({ id: l.id, label: `${l.title} (${l.items.length}/${MAX_ITEMS_PER_SPRINT})` }));
+  const moveTargets = lanes.map((l) => ({ id: l.id, label: moveTargetLabel(l.title, l.items.length) }));
   const weekMoveTargets = [...moveTargets, { id: KANBAN, label: ROADMAP.kanbanNoWeek }];
 
   // "+ New item": born in a type lane, with no week, it shows first in the Kanban's Open, open for editing.
@@ -380,20 +379,9 @@ export function RoadmapView({ viewer, showControls = false }: { viewer: Viewer |
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                         <div data-lane-title className={`text-sm font-extrabold ${lane.current ? "text-rs-brand-text" : "text-rs-text"}`}>{lane.title}</div>
-                        {lane.items.length > MAX_ITEMS_PER_SPRINT && (
-                          <span data-over-limit className="text-[12px] font-semibold text-rs-brand-text">
-                            {ROADMAP.sprintOverLimit}
-                          </span>
-                        )}
                       </div>
-                      <span
-                        className={
-                          lane.items.length > MAX_ITEMS_PER_SPRINT
-                            ? "shrink-0 rounded-full border border-rs-brand bg-rs-brand-soft px-2.5 py-0.5 text-xs font-bold text-rs-brand-text"
-                            : "shrink-0 rounded-full border border-rs-border bg-rs-card px-2.5 py-0.5 text-xs font-bold text-rs-text-faint"
-                        }
-                      >
-                        {lane.items.length}/{MAX_ITEMS_PER_SPRINT}
+                      <span data-item-count className="shrink-0 rounded-full border border-rs-border bg-rs-card px-2.5 py-0.5 text-xs font-bold text-rs-text-faint">
+                        {weekItemCount(lane.items.length)}
                       </span>
                     </div>
 
