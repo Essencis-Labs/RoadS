@@ -10,8 +10,10 @@ import { compactCount, visualTitle, wholeNumber } from "@/lib/progress/visual";
 // day. The collector may also send the prompts typed by the person, which get a column when present.
 type Row = ConferenceLine;
 
-const th = "px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-rs-text-faint";
-const num = "px-3 py-2.5 text-right tabular-nums";
+// The table style of the look: mono uppercase headers, tabular numbers, a tinted total row, on the sunken inset.
+const th = "whitespace-nowrap border-b border-rs-border px-4 py-3 text-left font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-rs-text-faint";
+const cell = "whitespace-nowrap px-4 py-3";
+const num = `${cell} text-right tabular-nums`;
 
 // The numbers the e-mail leans on, day by day, and the box that unlocks "Marcar como enviado". The
 // person ticking it is vouching that the numbers match what they know of the period; a new push of the
@@ -43,9 +45,10 @@ export function ProgressReportConference({
   const output = days.reduce((sum, r) => sum + (r.outputTokens ?? 0), 0);
 
   return (
-    <section aria-labelledby="conferencia-titulo" data-panel="conferencia" className="flex flex-col gap-3 rounded-2xl border border-rs-border bg-rs-card p-4 sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 id="conferencia-titulo" className="text-[13px] font-bold uppercase tracking-wide text-rs-text-soft">
+    <section aria-labelledby="conferencia-titulo" data-panel="conferencia" className="rs-panel flex flex-col gap-4 p-4 sm:p-[22px]">
+      <div className="flex flex-col gap-2">
+        <h2 id="conferencia-titulo" className="rs-eyebrow">
+          <span className="rs-dot rs-dot-violet" />
           Conferência dos números
         </h2>
         <p className="text-[13px] text-rs-text-soft">
@@ -57,11 +60,11 @@ export function ProgressReportConference({
       {days.length === 0 ? (
         <p className="text-sm text-rs-text-faint">Sem dados de uso neste período.</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-rs-border">
+        <div className="overflow-x-auto rounded-2xl border border-rs-line-soft bg-rs-inset">
           <table className="w-full min-w-[520px] text-[13px]" data-conference-table>
             <caption className="sr-only">Uso do Claude por dia, no horário de São Paulo</caption>
             <thead>
-              <tr className="border-b border-rs-border bg-rs-lane">
+              <tr>
                 <th scope="col" className={th}>Dia</th>
                 <th scope="col" className={th}>Primeiro pedido</th>
                 <th scope="col" className={th}>Último pedido</th>
@@ -77,8 +80,8 @@ export function ProgressReportConference({
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t border-rs-border bg-rs-lane font-bold text-rs-text">
-                <th scope="row" className="px-3 py-2.5 text-left">Total</th>
+              <tr className="border-t border-rs-border bg-rs-hover font-extrabold text-rs-text">
+                <th scope="row" className={`${cell} text-left`}>Total</th>
                 <td />
                 <td />
                 <td className={num}>{wholeNumber(messages)}</td>
@@ -91,8 +94,8 @@ export function ProgressReportConference({
         </div>
       )}
 
-      <div className="flex flex-col gap-1 border-t border-rs-bg pt-3">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-1 border-t border-rs-line-soft pt-3">
+        <div className="flex min-h-11 items-center gap-3">
           <input
             id={boxId}
             type="checkbox"
@@ -123,18 +126,18 @@ function DayRows({ row, columns, showHuman }: { row: Row; columns: number; showH
   const quiet = row.messages === 0;
   return (
     <>
-      <tr className={`border-b border-rs-bg align-top ${quiet ? "text-rs-text-faint" : "text-rs-text"}`}>
-        <th scope="row" className="whitespace-nowrap px-3 py-2.5 text-left font-semibold">{row.date ? dayLabel(row.date) : "—"}</th>
-        <td className="px-3 py-2.5 tabular-nums">{row.firstPromptAt ? clockSP(row.firstPromptAt) : "—"}</td>
-        <td className="px-3 py-2.5 tabular-nums">{row.lastPromptAt ? clockSP(row.lastPromptAt) : "—"}</td>
+      <tr className={`border-b border-rs-line-soft align-top ${quiet ? "text-rs-text-faint" : "text-rs-text"}`}>
+        <th scope="row" className={`${cell} text-left font-semibold`}>{row.date ? dayLabel(row.date) : "—"}</th>
+        <td className={`${cell} font-mono tabular-nums`}>{row.firstPromptAt ? clockSP(row.firstPromptAt) : "—"}</td>
+        <td className={`${cell} font-mono tabular-nums`}>{row.lastPromptAt ? clockSP(row.lastPromptAt) : "—"}</td>
         <td className={num}>{wholeNumber(row.messages)}</td>
         {showHuman && <td className={num}>{row.humanPrompts === undefined ? "—" : wholeNumber(row.humanPrompts)}</td>}
         <td className={num}>{compactCount(row.inputTokens ?? 0)}</td>
         <td className={num}>{compactCount(row.outputTokens ?? 0)}</td>
       </tr>
       {row.note && (
-        <tr className="border-b border-rs-bg">
-          <td colSpan={columns} className="px-3 pb-2.5 pt-0 text-[12px] text-amber-800 dark:text-amber-300">
+        <tr className="border-b border-rs-line-soft">
+          <td colSpan={columns} className="px-4 pb-3 pt-0 text-[12px] text-rs-t-amber">
             {row.note}
           </td>
         </tr>

@@ -59,10 +59,9 @@ type Notice = { tone: "ok" | "error"; text: string };
 
 /* ---------- pieces ---------- */
 
-const panel = "rounded-2xl border border-rs-border bg-rs-card";
-const sectionTitle = "text-[13px] font-bold uppercase tracking-wide text-rs-text-soft";
-const button =
-  "rounded-lg px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rs-brand disabled:cursor-not-allowed disabled:opacity-50";
+const button = "rs-btn min-h-11 transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+const greenButton =
+  "border-[rgba(79,216,160,0.4)] bg-[rgba(79,216,160,0.12)] text-rs-t-green hover:bg-[rgba(79,216,160,0.2)] disabled:hover:bg-[rgba(79,216,160,0.12)]";
 
 // A frame with scripts off. "allow-same-origin" is on purpose and harmless without "allow-scripts": the page
 // can then keep the reader's scroll position when the text changes (the frame reloads with each edit), which
@@ -95,19 +94,28 @@ function PreviewFrame({ html, className }: { html: string; className: string }) 
         }
       }}
       style={{ colorScheme: "light" }}
-      className={`w-full rounded-2xl border border-rs-border bg-white ${className}`}
+      className={`w-full rounded-[14px] border border-rs-border bg-white shadow-[0_20px_50px_rgba(20,21,26,0.12)] dark:shadow-[0_30px_80px_rgba(0,0,0,0.45)] ${className}`}
     />
+  );
+}
+
+// The Prévia's panel: its eyebrow heading (named just "Prévia") over the light e-mail, framed in the dark.
+function PreviewPanel({ html, frameClass, className = "" }: { html: string; frameClass: string; className?: string }) {
+  return (
+    <section aria-label="Prévia" className={`rs-panel flex flex-col gap-4 p-3 sm:p-5 ${className}`}>
+      <h2 className="rs-eyebrow px-1 pt-1 sm:p-0">
+        <span className="rs-dot" />
+        Prévia
+      </h2>
+      <PreviewFrame html={html} className={frameClass} />
+    </section>
   );
 }
 
 function Seal({ sent, sentAt }: { sent: boolean; sentAt: string | null }) {
   return (
-    <span
-      data-seal={sent ? "sent" : "draft"}
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-        sent ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-      }`}
-    >
+    <span data-seal={sent ? "sent" : "draft"} className={`rs-chip ${sent ? "rs-chip-green" : "rs-chip-amber"}`}>
+      <span aria-hidden="true" className={sent ? "rs-dot rs-dot-green" : "rs-dot [--rs-dot:var(--rs-t-amber)]"} />
       {sent ? `Enviado em ${formatStamp(sentAt)}` : "Rascunho"}
     </span>
   );
@@ -115,14 +123,14 @@ function Seal({ sent, sentAt }: { sent: boolean; sentAt: string | null }) {
 
 function Facts({ row }: { row: ProgressReportRow }) {
   return (
-    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13px] text-rs-text-soft">
-      <div className="flex gap-1.5">
+    <dl className="contents">
+      <div className="rs-chip">
         <dt>Período</dt>
-        <dd className="font-semibold text-rs-text">{reportPeriodLabel({ start: row.period_start, end: row.period_end })}</dd>
+        <dd className="text-rs-text">{reportPeriodLabel({ start: row.period_start, end: row.period_end })}</dd>
       </div>
-      <div className="flex gap-1.5">
+      <div className="rs-chip">
         <dt>Atualizado em</dt>
-        <dd className="font-semibold text-rs-text">{formatStamp(row.pushed_at)}</dd>
+        <dd className="text-rs-text">{formatStamp(row.pushed_at)}</dd>
       </div>
     </dl>
   );
@@ -133,17 +141,12 @@ function Facts({ row }: { row: ProgressReportRow }) {
 function ReadOnlyPreview({ row }: { row: ProgressReportRow }) {
   const html = useMemo(() => previewDocument(emailFor(row, row.overrides ?? {}, false).html), [row]);
   return (
-    <div className="flex flex-col gap-5">
-      <div className={`${panel} flex flex-col gap-2.5 p-4 sm:p-6`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <Seal sent sentAt={row.sent_at} />
-        </div>
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <div className="rs-panel flex flex-wrap items-center gap-2">
+        <Seal sent sentAt={row.sent_at} />
         <Facts row={row} />
       </div>
-      <section aria-label="Prévia" className="flex flex-col gap-2">
-        <h2 className={sectionTitle}>Prévia</h2>
-        <PreviewFrame html={html} className="h-[75vh]" />
-      </section>
+      <PreviewPanel html={html} frameClass="h-[75vh]" />
     </div>
   );
 }
@@ -265,67 +268,61 @@ function ReviewPreview({ row }: { row: ProgressReportRow }) {
   const busy = pending > 0;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className={`${panel} flex flex-col gap-3 p-4 sm:p-6`}>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Seal sent={readOnly} sentAt={sentAt} />
-          <Facts row={row} />
-        </div>
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <div className="rs-panel rs-panel-glow flex flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="flex min-w-0 flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Seal sent={readOnly} sentAt={sentAt} />
+              <Facts row={row} />
+            </div>
+            {!readOnly && (
+              <p id="resumo-enviar-dica" className="max-w-xl text-[12px] text-rs-text-faint">
+                {checked
+                  ? "Depois de enviar o e-mail, marque como enviado: o resumo e a imagem do e-mail ficam congelados."
+                  : "Para liberar «Marcar como enviado», confira os números e marque «Conferi os números»."}
+              </p>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={() => void copyEmail()} className={`${button} bg-rs-brand text-white hover:opacity-90`}>
-            Copiar para o e-mail
-          </button>
-          <button type="button" onClick={() => void copySubject()} className={`${button} border border-rs-border bg-rs-card text-rs-text-soft hover:border-rs-brand hover:text-rs-brand-text`}>
-            Copiar assunto
-          </button>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={markSent}
-              disabled={!checked || busy}
-              aria-describedby="resumo-enviar-dica"
-              className={`${button} border border-green-600 bg-green-600 text-white hover:bg-green-700 dark:border-green-500 dark:bg-green-700`}
-            >
-              Marcar como enviado
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button type="button" onClick={() => void copyEmail()} className={`${button} rs-btn-primary`}>
+              Copiar para o e-mail
             </button>
-          )}
+            <button type="button" onClick={() => void copySubject()} className={button}>
+              Copiar assunto
+            </button>
+            {!readOnly && (
+              <button type="button" onClick={markSent} disabled={!checked || busy} aria-describedby="resumo-enviar-dica" className={`${button} ${greenButton}`}>
+                Marcar como enviado
+              </button>
+            )}
+          </div>
         </div>
-
-        {!readOnly && (
-          <p id="resumo-enviar-dica" className="text-[12px] text-rs-text-faint">
-            {checked
-              ? "Depois de enviar o e-mail, marque como enviado: o resumo e a imagem do e-mail ficam congelados."
-              : "Para liberar «Marcar como enviado», confira os números e marque «Conferi os números»."}
-          </p>
-        )}
 
         <p
           role="status"
           aria-live="polite"
           data-notice={notice?.tone ?? ""}
-          className={`min-h-[1.25rem] text-[13px] font-semibold ${notice?.tone === "error" ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}
+          className={`min-h-[1.25rem] text-[13px] font-semibold empty:-mt-3 empty:min-h-0 ${notice?.tone === "error" ? "text-rs-t-red" : "text-rs-t-green"}`}
         >
           {notice?.text ?? ""}
         </p>
 
         {stale && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-[rgba(255,196,100,0.4)] bg-[rgba(255,196,100,0.14)] px-4 py-3 text-[13px] text-rs-t-amber">
             <span>{reasonMessage("stale")}</span>
-            <button type="button" onClick={() => startRefresh(() => router.refresh())} className="font-bold underline">
+            <button type="button" onClick={() => startRefresh(() => router.refresh())} className="min-h-11 font-bold underline">
               Recarregar
             </button>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-        <section aria-label="Prévia" className="flex flex-col gap-2 xl:sticky xl:top-4">
-          <h2 className={sectionTitle}>Prévia</h2>
-          <PreviewFrame html={html} className="h-[70vh] xl:h-[calc(100vh-8rem)]" />
-        </section>
+      <div className="grid grid-cols-1 items-start gap-4 sm:gap-5 xl:grid-cols-2">
+        <PreviewPanel html={html} frameClass="h-[70vh] xl:h-[calc(100vh-11rem)]" className="xl:sticky xl:top-4" />
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
           <ProgressReportConference
             usage={resolved.usage}
             checked={checked}

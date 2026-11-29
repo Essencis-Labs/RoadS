@@ -23,13 +23,15 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 const SAVE_FAILED: SaveOutcome = { ok: false, message: "Não foi possível salvar agora. Tente de novo." };
 const attempt = (save: SaveEdit, key: string, value: string | boolean): Promise<SaveOutcome> => save(key, value).catch(() => SAVE_FAILED);
 
-const label = "text-[11px] font-bold uppercase tracking-wide text-rs-text-faint";
+const label = "text-[12px] font-semibold text-rs-text-soft";
+// The look's dark (sunken) input: 44px tall, the orange ring on focus.
 const control =
-  "w-full rounded-lg border border-rs-border bg-rs-bg px-3 py-2 text-base text-rs-text focus:border-rs-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-rs-brand/40 read-only:cursor-default read-only:opacity-80 sm:text-sm";
+  "min-h-11 w-full rounded-xl border border-rs-border bg-rs-inset px-3.5 py-2.5 text-base text-rs-text focus:border-rs-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-rs-brand/40 read-only:cursor-default read-only:opacity-80 disabled:cursor-default disabled:opacity-80 sm:text-sm";
+const errorText = "text-[12px] font-semibold text-rs-t-red";
 
 function SaveBadge({ state }: { state: SaveState }) {
   return (
-    <span aria-live="polite" className="min-w-[3.5rem] text-right text-[11px] font-semibold text-rs-text-faint">
+    <span aria-live="polite" className={`min-w-[3.5rem] text-right font-mono text-[11px] font-semibold ${state === "saved" ? "text-rs-t-green" : "text-rs-text-faint"}`}>
       {state === "saving" ? "Salvando…" : state === "saved" ? "Salvo" : ""}
     </span>
   );
@@ -108,51 +110,55 @@ function TextField({
           {name}
         </label>
         <span className="flex items-center gap-2 text-[11px]">
-          {edited && <span className="rounded bg-rs-lane px-1.5 py-0.5 font-bold text-rs-text-soft">Editado</span>}
+          {edited && <span className="rs-chip px-2 py-1 text-[10.5px]">Editado</span>}
           <SaveBadge state={state} />
         </span>
       </div>
       {multiline ? (
-        <textarea {...shared} rows={3} className={control + " resize-y"} />
+        <textarea {...shared} rows={3} className={control + " resize-y leading-relaxed"} />
       ) : (
         <input {...shared} type="text" onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
       )}
       <div id={`${id}-notes`} className="flex flex-col gap-1">
         {!readOnly && (
-          <span className={`self-end text-[11px] tabular-nums ${[...draft].length >= max ? "font-bold text-amber-700 dark:text-amber-400" : "text-rs-text-faint"}`}>
+          <span className={`self-end font-mono text-[11px] tabular-nums ${[...draft].length >= max ? "font-bold text-rs-t-amber" : "text-rs-text-faint"}`}>
             {[...draft].length}/{max}
           </span>
         )}
         {error && (
-          <p role="alert" className="text-[12px] font-semibold text-red-600 dark:text-red-400">
+          <p role="alert" className={errorText}>
             {error}
           </p>
         )}
         {warnings.length > 0 && (
-          <ul data-lint className="flex flex-col gap-0.5 text-[12px] text-amber-800 dark:text-amber-300">
+          <ul data-lint className="flex flex-col gap-0.5 text-[12px] text-rs-t-amber">
             {warnings.map((w) => (
               <li key={`${w.code}:${w.message}`}>Atenção: {w.message}</li>
             ))}
           </ul>
         )}
         {suggestion !== null && !readOnly && (
-          <div data-suggestion className="flex flex-col gap-1.5 rounded-lg bg-rs-brand-soft p-2.5 text-[12px] text-rs-text">
-            <span>
-              <b>Nova sugestão.</b> O texto enviado mudou depois da sua edição, e a sua edição foi mantida. O Claude agora sugere:
+          <div data-suggestion className="flex flex-col gap-2 rounded-2xl border border-[rgba(165,151,255,0.3)] bg-[rgba(165,151,255,0.07)] p-3.5 text-[12px] text-rs-text">
+            <span className="flex flex-col gap-1.5">
+              <b className="rs-eyebrow text-rs-t-violet">
+                <span className="rs-dot rs-dot-violet" />
+                Nova sugestão.
+              </b>
+              <span className="text-rs-text-soft">O texto enviado mudou depois da sua edição, e a sua edição foi mantida. O Claude agora sugere:</span>
             </span>
             <span className="italic">«{suggestion}»</span>
-            <span className="flex flex-wrap gap-3">
+            <span className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setDraft(suggestion);
                   void commit(suggestion, true);
                 }}
-                className="font-bold text-rs-brand-text hover:underline"
+                className="rs-btn rs-btn-sm min-h-11 border-[rgba(165,151,255,0.45)] text-rs-t-violet sm:min-h-8"
               >
                 Usar a sugestão
               </button>
-              <button type="button" onClick={() => void commit(saved, true)} className="font-bold text-rs-text-soft hover:underline">
+              <button type="button" onClick={() => void commit(saved, true)} className="rs-btn rs-btn-sm min-h-11 sm:min-h-8">
                 Manter a minha
               </button>
             </span>
@@ -207,7 +213,7 @@ function StatusSelect({ fieldKey, value, readOnly, save }: { fieldKey: string; v
         ))}
       </select>
       {error && (
-        <p role="alert" className="text-[12px] font-semibold text-red-600 dark:text-red-400">
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}
@@ -238,7 +244,7 @@ function HideToggle({ fieldKey, hidden, readOnly, save }: { fieldKey: string; hi
 
   return (
     <div data-field-box={fieldKey} data-save-state={state} className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
+      <div className="flex min-h-11 items-center gap-2">
         <input
           id={id}
           type="checkbox"
@@ -254,7 +260,7 @@ function HideToggle({ fieldKey, hidden, readOnly, save }: { fieldKey: string; hi
         <SaveBadge state={state} />
       </div>
       {error && (
-        <p role="alert" className="text-[12px] font-semibold text-red-600 dark:text-red-400">
+        <p role="alert" className={errorText}>
           {error}
         </p>
       )}
@@ -274,7 +280,7 @@ function Section({ id, title, hint, children }: { id: string; title: string; hin
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h3 id={id} className="text-sm font-extrabold text-rs-text">
+        <h3 id={id} className="rs-eyebrow">
           {title}
         </h3>
         {hint && <p className="text-[12px] text-rs-text-faint">{hint}</p>}
@@ -284,7 +290,8 @@ function Section({ id, title, hint, children }: { id: string; title: string; hin
   );
 }
 
-const card = "flex flex-col gap-3 rounded-xl border border-rs-border p-3.5";
+// An entry, a difficulty or a next step: a sunken tile inside the panel.
+const card = "rs-tile flex flex-col gap-3 p-3.5 sm:p-4";
 
 export function ProgressReportEditor({
   raw,
@@ -337,9 +344,10 @@ export function ProgressReportEditor({
   });
 
   return (
-    <section aria-labelledby="edicao-titulo" data-panel="edicao" className="flex flex-col gap-5 rounded-2xl border border-rs-border bg-rs-card p-4 sm:p-6">
-      <div className="flex flex-col gap-1">
-        <h2 id="edicao-titulo" className="text-[13px] font-bold uppercase tracking-wide text-rs-text-soft">
+    <section aria-labelledby="edicao-titulo" data-panel="edicao" className="rs-panel flex flex-col gap-6 p-4 sm:p-[22px]">
+      <div className="flex flex-col gap-2">
+        <h2 id="edicao-titulo" className="rs-eyebrow">
+          <span className="rs-dot" />
           Edição do texto
         </h2>
         <p className="text-[13px] text-rs-text-soft">
@@ -362,7 +370,7 @@ export function ProgressReportEditor({
               key={entry.id}
               data-entry={entry.id}
               aria-label={`Entrada: ${entry.title}`}
-              className={card + (entry.hidden ? " bg-rs-lane opacity-70" : "")}
+              className={card + (entry.hidden ? " opacity-70" : "")}
             >
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
                 {text(`${base}:title`, "Título", entry.title)}
@@ -393,7 +401,7 @@ export function ProgressReportEditor({
         {difficulties.length === 0 && <p className="text-sm text-rs-text-faint">Nenhuma dificuldade neste período.</p>}
         {difficulties.map(({ id, view, isHidden }, index) =>
           id ? (
-            <article key={id} data-difficulty={id} aria-label={`Dificuldade: ${view.text}`} className={card + (isHidden ? " bg-rs-lane opacity-70" : "")}>
+            <article key={id} data-difficulty={id} aria-label={`Dificuldade: ${view.text}`} className={card + (isHidden ? " opacity-70" : "")}>
               {text(`difficulty:${id}:text`, "Dificuldade", view.text, true)}
               {text(`difficulty:${id}:needs`, "O que precisamos", view.needs)}
               <HideToggle fieldKey={`difficulty:${id}:hidden`} hidden={isHidden} readOnly={readOnly} save={save} />
@@ -412,7 +420,7 @@ export function ProgressReportEditor({
         {steps.length === 0 && <p className="text-sm text-rs-text-faint">Nenhum próximo passo informado.</p>}
         {steps.map(({ id, view, isHidden }, index) =>
           id ? (
-            <article key={id} data-next-step={id} aria-label={`Próximo passo: ${view.text}`} className={card + (isHidden ? " bg-rs-lane opacity-70" : "")}>
+            <article key={id} data-next-step={id} aria-label={`Próximo passo: ${view.text}`} className={card + (isHidden ? " opacity-70" : "")}>
               {text(`nextStep:${id}:text`, "Próximo passo", view.text, true)}
               <HideToggle fieldKey={`nextStep:${id}:hidden`} hidden={isHidden} readOnly={readOnly} save={save} />
             </article>
