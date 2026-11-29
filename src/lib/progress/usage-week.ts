@@ -7,12 +7,14 @@ import { localDay, type MachineFront, type ProgressContent, type UsageModel } fr
 import { USAGE_WEEK as T, joinNames, platformTitle, rangeLabel } from "../text/usage-week.ts";
 import { friendlyModel } from "./usage-parse.ts";
 import { formatClock, formatTokens } from "./usage-report.ts";
+import { weekOfPeriod } from "./week.ts";
 
 /** What the section needs of a row: `content` already resolved (resolveContent), as the e-mail used it. */
 export type UsageWeekRow = { produto: string; period_start: string; period_end: string; content: ProgressContent };
 
 export type Tile = { label: string; value: string; caption?: string };
-export type Card = { title: string; rows: { label: string; value: string }[] };
+/** `share`: a machine's whole percent of the week's agent hours (the level of its orb); a platform has none. */
+export type Card = { title: string; rows: { label: string; value: string }[]; share?: number };
 export type HeatRow = { date: string; label: string; values: number[]; levels: number[] };
 export type HoursRow = { label: string; messages: string; agent: string[]; total: string; prompts: string[] };
 export type HoursTable = { machines: string[]; rows: HoursRow[]; total: { messages: string; agent: string[]; total: string } };
@@ -73,9 +75,10 @@ function modelsLine(models: MachineFront["models"]): string {
 const prompts = (first: string | null, last: string | null): string =>
   first ? `${formatClock(first)}–${formatClock(last ?? first)}` : T.none;
 
-function machineCard(m: MachineFront): Card {
+function machineCard(m: MachineFront, totalMinutes: number): Card {
   return {
     title: m.name,
+    share: totalMinutes > 0 ? Math.round((100 * finite(m.agentMinutes)) / totalMinutes) : 0,
     rows: [
       { label: T.messages, value: count(m.messages) },
       { label: T.inputTokens, value: formatTokens(finite(m.tokens?.input)) },
@@ -157,7 +160,7 @@ export function usageWeekView(row: UsageWeekRow): UsageWeekView {
       { label: T.agentHours, value: `${hours(sum((m) => m.agentMinutes))} h`, caption: T.agentHoursCaption },
     ],
     cards: [
-      ...machines.map(machineCard),
+      ...machines.map((m) => machineCard(m, sum((x) => x.agentMinutes))),
       ...platforms.map((p): Card => ({ title: platformTitle(p.name, ddmm(p.readAt)), rows: (p.items ?? []).map((it) => ({ label: it.label, value: it.value })) })),
     ],
     heat: withLevels(heat),
@@ -185,12 +188,13 @@ export type UsageWeekPorts = {
   readSent: (id: string) => Promise<UsageWeekRow | null>;
 };
 
-export type UsageWeek = WeekNav & { view: UsageWeekView };
+/** `weekStart`: the Monday of the week the report belongs to (weekOfPeriod), the address of its presentation. */
+export type UsageWeek = WeekNav & { view: UsageWeekView; weekStart: string };
 
 export async function loadUsageWeek(ports: UsageWeekPorts, requested: string | string[] | undefined): Promise<UsageWeek | null> {
   const list = await ports.listSent();
   const nav = weekNav(list ?? [], requested);
   if (!nav.selectedId) return null;
   const row = await ports.readSent(nav.selectedId);
-  return row ? { ...nav, view: usageWeekView(row) } : null;
+  return row ? { ...nav, view: usageWeekView(row), weekStart: weekOfPeriod(row) } : null;
 }

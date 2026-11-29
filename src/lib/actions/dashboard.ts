@@ -7,7 +7,7 @@
 
 import { getRoadmapBoard } from "@/lib/actions/roadmap";
 import { getLatestBoardSnapshot, syncBoardAsViewer } from "@/lib/actions/sync";
-import { statusByUrl } from "@/lib/board";
+import { statusByUrl, type StatusKey } from "@/lib/board";
 import type { SyncColumn } from "@/lib/board-sync";
 import { partsByIssue, type IssuePartRows, type SliceGroup } from "@/lib/slices";
 import { brakeMessage, roadmapChanged, roadmapSyncMessage, syncFailureMessage } from "@/lib/sync-message";
@@ -19,8 +19,13 @@ import type { Tone } from "@/lib/tones";
 export type DashboardModel = {
   branch: string;
   kpis: { label: string; value: string; hint: string; tone: Tone }[];
-  /** The issues of the current sprint, each with its parts (boxes of its acceptance criteria and open sub-issues). */
-  entregas: { title: string; status: string; tone: Tone; effort: string; ref: string; url: string | null; parts: IssuePartRows | null }[];
+  /** The issues of the current sprint, each with its parts (boxes of its acceptance criteria and open sub-issues).
+   *  `key` is its issue's column on the board (null: no issue yet, or one the snapshot doesn't have). */
+  entregas: { title: string; status: string; tone: Tone; key: StatusKey | null; effort: string; ref: string; url: string | null; parts: IssuePartRows | null }[];
+  /** This week's sprint: its dates ("30/11–04/12"), or null when there is no sprint this week. */
+  sprint: { dates: string } | null;
+  /** The Blocker column of the whole board (the Blockers KPI counts it, not only the sprint's). */
+  boardBlockers: number;
   syncedAt: string | null;
 };
 
@@ -56,6 +61,7 @@ async function buildDashboard(columns: SyncColumn[], syncedAt: string | null, sl
       title: it.title,
       status: label.status,
       tone: label.tone,
+      key: key ?? null,
       effort: it.effort,
       ref: it.url ? `#${it.url.split("/").pop()}` : "—",
       url: it.url,
@@ -90,6 +96,8 @@ async function buildDashboard(columns: SyncColumn[], syncedAt: string | null, sl
     branch,
     kpis,
     entregas,
+    sprint: atual ? { dates: atual.dates } : null,
+    boardBlockers,
     syncedAt,
   };
 }

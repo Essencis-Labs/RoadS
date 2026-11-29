@@ -231,3 +231,21 @@ test("loading: nothing sent, nothing readable (RLS) or a failed read means no se
   assert.equal(await loadUsageWeek(ports({ listSent: async () => null }), undefined), null);
   assert.equal(await loadUsageWeek(ports({ readSent: async () => null }), undefined), null);
 });
+
+test("each machine's card carries its share of the week's agent hours, for its orb; a platform's carries none", () => {
+  const v = usageWeekView(withFronts());
+  // Alfa 600 min, Beta 90 min of 690.
+  assert.deepEqual(v.cards.map((c) => c.share), [87, 13, undefined]);
+});
+
+test("a machine's share is 0 when no agent worked at all", () => {
+  const idle = (m: MachineFront): MachineFront => ({ ...m, agentMinutes: 0 });
+  const v = usageWeekView(row(usage({ fronts: { machines: [idle(machineA), idle(machineB)], platforms: [] } })));
+  assert.deepEqual(v.cards.map((c) => c.share), [0, 0]);
+});
+
+test("loading: the week carries the Monday of the report's week, the address of its presentation", async () => {
+  const week = await loadUsageWeek(ports(), "b");
+  // The period ends (exclusive) on Saturday 28/11 00:00 in São Paulo: its last day is Friday 27/11, week of Monday 23/11.
+  assert.equal(week?.weekStart, "2026-11-23");
+});
