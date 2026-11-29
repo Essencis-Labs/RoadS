@@ -18,13 +18,15 @@ const { BASE, expect, sleep } = L;
       await L.login(s);
       const menu = L.menuButton(page);
       await menu.waitFor();
+      // Dark is the default (since 09/11): the toggle switches to light, and the choice survives a full page load.
+      const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
+      expect(`${label}: dark is the default theme`, await dark());
       await page.locator('button[aria-label="Toggle theme"]').click();
       await sleep(400);
-      const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
-      expect(`${label}: dark mode switches on`, await dark());
+      expect(`${label}: the toggle switches to light`, !(await dark()));
       await page.goto(BASE + "/roadmap", { waitUntil: "load" });
       await menu.waitFor();
-      expect(`${label}: dark mode survives a full page load`, await dark());
+      expect(`${label}: light survives a full page load`, !(await dark()));
       await page.locator('button[aria-label="Toggle theme"]').click();
       await page.evaluate(() => localStorage.removeItem("roads-theme"));
 

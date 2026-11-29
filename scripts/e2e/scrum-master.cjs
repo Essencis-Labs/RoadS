@@ -956,9 +956,10 @@ async function seedBoard() {
     expect("sync issues: with no GitHub token it fails closed with a message", msg);
 
     // ------------------------------------------------ idle and Sign out
-    await page.evaluate(() => localStorage.setItem("roads-last-activity", String(Date.now() - (10 * 60 + 1) * 1000)));
+    // The idle limit is 30 minutes (src/lib/idle.ts, since 23/10).
+    await page.evaluate(() => localStorage.setItem("roads-last-activity", String(Date.now() - (30 * 60 + 1) * 1000)));
     await page.waitForURL("**/login", { timeout: 45000 });
-    expect("idle: 10 minutes and 1 second signs the Scrum Master out", true);
+    expect("idle: 30 minutes and 1 second signs the Scrum Master out", true);
     await L.login(s);
     await menu.waitFor();
     await menu.click();

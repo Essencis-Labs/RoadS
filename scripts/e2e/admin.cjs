@@ -27,9 +27,11 @@ const { BASE, expect, sleep, svc } = L;
     // Real accounts come and go (an invited CEO, say), so the table is held to the profiles table, not to a number.
     const { count: accounts } = await svc.from("profiles").select("id", { count: "exact", head: true });
     expect("config: lists every account", (await count(rows)) === accounts, `${await count(rows)} of ${accounts}`);
+    // Admins come from the profiles table too (a third admin account was added), never from a fixed number.
+    const { count: admins } = await svc.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin");
     const adminRows = rows.filter({ hasText: "Admin" }).filter({ hasNot: page.locator("select") });
-    expect("config: admin rows show a fixed 'Admin' badge (no role select)", (await count(adminRows)) === 2, String(await count(adminRows)));
-    expect("config: every non-admin account gets a role select", (await count(page.locator("tbody select"))) === accounts - 2, String(await count(page.locator("tbody select"))));
+    expect("config: admin rows show a fixed 'Admin' badge (no role select)", (await count(adminRows)) === admins, `${await count(adminRows)} of ${admins}`);
+    expect("config: every non-admin account gets a role select", (await count(page.locator("tbody select"))) === accounts - admins, String(await count(page.locator("tbody select"))));
     expect("config: every row has 'Reset password'", (await count(page.getByRole("button", { name: "Reset password" }))) === accounts);
 
     const devRow = rows.filter({ hasText: "RoadS Tester Dev" });

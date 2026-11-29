@@ -355,7 +355,7 @@ export function ItemCard({
               value=""
               onChange={(e) => e.target.value && onMoveTo(e.target.value)}
               aria-label={ROADMAP.moveTo}
-              className="ml-auto min-h-8 min-w-0 max-w-[65%] rounded-[10px] border border-rs-border bg-rs-inset px-2.5 text-base font-semibold text-rs-text-soft sm:text-xs lg:hidden pointer-coarse:sr-only pointer-coarse:focus:not-sr-only"
+              className="ml-auto min-h-8 min-w-0 max-w-[65%] rounded-[10px] border border-rs-border bg-rs-inset px-2.5 text-base font-semibold text-rs-text-soft sm:text-xs lg:hidden pointer-coarse:sr-only pointer-coarse:min-h-0 pointer-coarse:focus:not-sr-only pointer-coarse:focus:min-h-8"
             >
               <option value="">{ROADMAP.moveToPlaceholder}</option>
               {moveTargets
