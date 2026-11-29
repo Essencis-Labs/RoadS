@@ -18,8 +18,8 @@ export default async function ConfigPage() {
     <div className="min-h-screen">
       <NavBar active="config" role="admin" avatar={viewer.avatar} showConfig showControls={showControls} />
 
-      <div className="flex flex-col gap-6 p-4 sm:p-6 lg:p-10">
-        <h1 className="text-2xl font-extrabold text-rs-text sm:text-3xl">Config</h1>
+      {/* ConfigPanel draws the page's own header (eyebrow, title, count chips) with the table under it. */}
+      <div className="p-4 sm:p-6 lg:p-10">
         <ConfigPanel />
       </div>
     </div>

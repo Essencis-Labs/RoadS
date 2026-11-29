@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { AUTH_CARD, AUTH_ERROR, AUTH_FIELD, AUTH_HINT, AUTH_INPUT, AUTH_LABEL, AUTH_SUBMIT, AUTH_TITLE, AuthShell } from "@/components/AuthCard";
 import { BrandMark } from "@/components/BrandMark";
+import { Orb } from "@/components/Orb";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { AUTH } from "@/lib/text/account";
+import { AUTH, AUTH_HEAD } from "@/lib/text/account";
 import { emailDomainHint, isAllowedEmail, isValidPassword, PASSWORD_HINT } from "@/lib/validation";
 
 export default function CadastroPage() {
@@ -51,57 +53,82 @@ export default function CadastroPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-rs-bg p-6">
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-2xl border border-rs-border bg-rs-card p-8">
+    <AuthShell>
+      <div className={AUTH_CARD}>
         <BrandMark />
 
         {notice ? (
-          <p className="text-sm text-rs-text">{notice}</p>
+          <div data-signup-done className="flex flex-col items-center gap-4 py-2 text-center">
+            <Orb level={100} tone="green" style={{ width: 96, height: 96 }}>
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#06281a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </Orb>
+            <p className="rs-eyebrow justify-center">
+              <span className="rs-dot rs-dot-green" />
+              {AUTH_HEAD.newAccount}
+            </p>
+            <p role="status" className="text-[15px] leading-relaxed text-rs-text">
+              {notice}
+            </p>
+          </div>
         ) : (
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold text-rs-text-soft">{AUTH.email}</span>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={AUTH.emailPlaceholder(emailDomainHint())}
-                className="rounded-lg border border-rs-border bg-rs-bg px-3.5 py-2.5 text-sm text-rs-text"
-              />
-              <span className="text-xs text-rs-text-faint">{AUTH.onlyAllowedEmails(emailDomainHint())}</span>
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold text-rs-text-soft">{AUTH.password}</span>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="rounded-lg border border-rs-border bg-rs-bg px-3.5 py-2.5 text-sm text-rs-text"
-              />
-              <span className="text-xs text-rs-text-faint">{PASSWORD_HINT}</span>
-            </label>
+          <>
+            <div>
+              <p className="rs-eyebrow">
+                <span className="rs-dot rs-dot-violet" />
+                {AUTH_HEAD.newAccount}
+              </p>
+              <h1 className={AUTH_TITLE}>{AUTH.signUp}</h1>
+            </div>
 
-            {error && <p className="text-[13px] font-semibold text-red-600 dark:text-red-400">{error}</p>}
+            <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
+              <label className={AUTH_FIELD}>
+                <span className={AUTH_LABEL}>{AUTH.email}</span>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={AUTH.emailPlaceholder(emailDomainHint())}
+                  className={AUTH_INPUT}
+                />
+                <span className={AUTH_HINT}>{AUTH.onlyAllowedEmails(emailDomainHint())}</span>
+              </label>
+              <label className={AUTH_FIELD}>
+                <span className={AUTH_LABEL}>{AUTH.password}</span>
+                <input
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={AUTH_INPUT}
+                />
+                <span className={AUTH_HINT}>{PASSWORD_HINT}</span>
+              </label>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-rs-brand py-2.5 text-sm font-bold text-white disabled:opacity-60"
-            >
-              {loading ? AUTH.creatingAccount : AUTH.signUp}
-            </button>
-          </form>
+              {error && (
+                <p role="alert" className={AUTH_ERROR}>
+                  {error}
+                </p>
+              )}
+
+              <button type="submit" disabled={loading} className={AUTH_SUBMIT}>
+                {loading ? AUTH.creatingAccount : AUTH.signUp}
+              </button>
+            </form>
+          </>
         )}
 
         <p className="text-center text-[13px] text-rs-text-soft">
           {AUTH.haveAccount}{" "}
-          <Link href="/login" className="font-bold text-rs-brand-text">
+          <Link href="/login" className="font-bold text-rs-brand-text underline-offset-2 hover:underline">
             {AUTH.signIn}
           </Link>
         </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }

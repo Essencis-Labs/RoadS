@@ -99,3 +99,19 @@ export const CONFIG = {
   userNotFound: "User not found.",
   resetFailed: "Couldn't complete the reset right now. Try again.",
 } as const;
+
+/** The headings of the account pages (login, sign-up, new password): the eyebrow over each title. */
+export const AUTH_HEAD = {
+  welcomeBack: "Welcome back",
+  newAccount: "New account",
+  security: "Security",
+  newPasswordTitle: "Create a new password",
+} as const;
+
+/** Config's header: the eyebrow over the title and the count chips. */
+export const CONFIG_HEAD = {
+  eyebrow: "Admin only",
+  title: "Config",
+  usersCount: (n: number) => `${n} user${n === 1 ? "" : "s"}`,
+  needsResetCount: (n: number) => `${n} need${n === 1 ? "s" : ""} a new password`,
+} as const;

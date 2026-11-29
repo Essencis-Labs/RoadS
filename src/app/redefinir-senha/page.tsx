@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AUTH_CARD, AUTH_ERROR, AUTH_FIELD, AUTH_HINT, AUTH_INPUT, AUTH_LABEL, AUTH_SUBMIT, AuthShell } from "@/components/AuthCard";
 import { BrandMark } from "@/components/BrandMark";
+import { Orb } from "@/components/Orb";
 import { SessionGuard } from "@/components/SessionGuard";
 import { completePasswordReset } from "@/lib/actions/account";
 import { createClient } from "@/lib/supabase/client";
 import { ACTION } from "@/lib/text/common";
-import { AUTH, RESET } from "@/lib/text/account";
+import { AUTH, AUTH_HEAD, RESET } from "@/lib/text/account";
 import { useLogout } from "@/lib/use-logout";
 import { isValidPassword, PASSWORD_HINT } from "@/lib/validation";
 
@@ -67,43 +69,57 @@ export default function RedefinirSenhaPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-rs-bg p-6">
+    <AuthShell>
       <SessionGuard />
-      <div className="flex w-full max-w-sm flex-col gap-6 rounded-2xl border border-rs-border bg-rs-card p-8">
+      <div className={AUTH_CARD}>
         <BrandMark />
 
-        <p className="text-sm text-rs-text">
-          {RESET.intro}
-        </p>
+        <div className="flex items-center gap-3.5">
+          <Orb level={40} size="sm" style={{ width: 64, height: 64 }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-rs-text" aria-hidden="true">
+              <path d="M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z" />
+            </svg>
+          </Orb>
+          <div className="min-w-0">
+            <p className="rs-eyebrow">
+              <span className="rs-dot" />
+              {AUTH_HEAD.security}
+            </p>
+            <h1 className="mt-2 text-2xl font-bold leading-tight tracking-[-0.02em] text-rs-text">{AUTH_HEAD.newPasswordTitle}</h1>
+          </div>
+        </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold text-rs-text-soft">{AUTH.newPassword}</span>
+        <p className="text-sm leading-relaxed text-rs-text-soft">{RESET.intro}</p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-[18px]">
+          <label className={AUTH_FIELD}>
+            <span className={AUTH_LABEL}>{AUTH.newPassword}</span>
             <input
               type="password"
               required
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg border border-rs-border bg-rs-bg px-3.5 py-2.5 text-sm text-rs-text"
+              className={AUTH_INPUT}
             />
-            <span className="text-xs text-rs-text-faint">{PASSWORD_HINT}</span>
+            <span className={AUTH_HINT}>{PASSWORD_HINT}</span>
           </label>
 
-          {error && <p className="text-[13px] font-semibold text-red-600 dark:text-red-400">{error}</p>}
+          {error && (
+            <p role="alert" className={AUTH_ERROR}>
+              {error}
+            </p>
+          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="rounded-lg bg-rs-brand py-2.5 text-sm font-bold text-white disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className={AUTH_SUBMIT}>
             {loading ? ACTION.saving : RESET.saveAndContinue}
           </button>
         </form>
 
-        <button type="button" onClick={logout} className="text-center text-[13px] font-bold text-rs-brand-text">
+        <button type="button" onClick={logout} className="mx-auto min-h-11 px-3 text-center text-[13px] font-bold text-rs-brand-text underline-offset-2 hover:underline">
           {AUTH.signOut}
         </button>
       </div>
-    </div>
+    </AuthShell>
   );
 }
