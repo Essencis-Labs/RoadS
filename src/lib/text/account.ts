@@ -47,6 +47,24 @@ export const NAV = {
   userMenu: "User menu",
   profilePicture: "Profile picture",
   picture: (n: string) => `Picture ${n}`,
+  mainNav: "Main navigation",
+  workspace: "Workspace",
+} as const;
+
+/** The command bar (Ctrl+K / Cmd+K): the top-bar button, the dialog and its items. */
+export const COMMAND_BAR = {
+  open: "Open the command bar (Ctrl K)",
+  button: "Go to a page or run a command",
+  shortcut: "Ctrl K",
+  dialog: "Command bar",
+  search: "Search",
+  placeholder: "Search a page or an action…",
+  pages: "Pages",
+  actions: "Actions",
+  toggleTheme: "Toggle theme",
+  signOut: "Sign out",
+  noResults: "Nothing found.",
+  esc: "Esc",
 } as const;
 
 export const SYNC_SIGN_IN = "Sign in to sync the board.";

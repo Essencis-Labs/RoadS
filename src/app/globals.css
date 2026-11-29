@@ -2,44 +2,104 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ------------------------------------------------------------------------------------------------------------------
+   Tokens. The "agentic OS" look: glass panels, glowing orbs, mono eyebrows, the orange brand. Dark is the default theme
+   (src/lib/theme-store.ts puts .dark on <html>); :root holds the light values. The first block keeps the names every
+   screen already uses, so each one takes the new look as it is; the rest are the extra pieces the look needs. Every
+   text color passes 4.5:1 on bg, card, panel-2 and inset in its theme.
+   ------------------------------------------------------------------------------------------------------------------ */
 :root {
-  --rs-bg: #f5f6f8;
+  --rs-bg: #f3f4f8;
   --rs-card: #ffffff;
-  --rs-border: #e4e6eb;
-  --rs-lane: #edeef1;
+  --rs-border: rgba(20, 21, 26, 0.1);
+  --rs-lane: #f1f3f7;
   --rs-text: #14151a;
-  --rs-text-soft: #6b7280;
-  --rs-text-faint: #9ca3af;
+  --rs-text-soft: #555b6a;
+  --rs-text-faint: #676d7c;
   --rs-brand: #f17223;
   --rs-brand-text: #b34e17;
   --rs-brand-soft: #fdeee4;
-  /* Messages per hour on the Dashboard: empty, then five steps, light to dark. */
-  --rs-heat-0: #edeef1;
-  --rs-heat-1: #dcebfd;
-  --rs-heat-2: #9cc3f5;
-  --rs-heat-3: #5c9ff0;
-  --rs-heat-4: #2f80e6;
-  --rs-heat-5: #1f63c6;
+  /* Messages per hour on the Dashboard: empty, then five steps, violet to orange. */
+  --rs-heat-0: #eceef3;
+  --rs-heat-1: #e1dcff;
+  --rs-heat-2: #bdb1ff;
+  --rs-heat-3: #8f7bec;
+  --rs-heat-4: #f2a374;
+  --rs-heat-5: #f17223;
+
+  /* Surfaces: a second panel tone, the sunken inset (tiles, inputs, tables), the softer line, hover and bar track. */
+  --rs-panel-2: #f8f9fc;
+  --rs-inset: #f1f3f7;
+  --rs-line-soft: rgba(20, 21, 26, 0.06);
+  --rs-hover: rgba(20, 21, 26, 0.04);
+  --rs-track: rgba(20, 21, 26, 0.08);
+  --rs-seg-on: #ffffff;
+  --rs-hi: rgba(241, 114, 35, 0.035);
+  --rs-shadow: 0 14px 40px rgba(20, 21, 26, 0.07);
+  --rs-side-bg: rgba(255, 255, 255, 0.8);
+  --rs-orb-shell-1: #ffffff;
+  --rs-orb-shell-2: #e3e6ee;
+  /* The two soft glows behind the page. */
+  --rs-glow-a: rgba(91, 72, 214, 0.07);
+  --rs-glow-b: rgba(241, 114, 35, 0.08);
+  /* Accent colors for dots, glows, bars and icons (not for small text). */
+  --rs-amber: #b34e17;
+  --rs-violet: #5b48d6;
+  --rs-blue: #1f63c6;
+  --rs-green: #13804f;
+  --rs-red: #c9302c;
+  /* Status text: readable at 4.5:1 on any surface and on its own chip's tint. */
+  --rs-t-orange: #a3410f;
+  --rs-t-green: #106a42;
+  --rs-t-red: #a8231f;
+  --rs-t-violet: #4a37c2;
+  --rs-t-blue: #1a54a8;
+  --rs-t-amber: #8a5a00;
 }
 
 .dark {
-  --rs-bg: #0b0c0f;
-  --rs-card: #15171c;
-  --rs-border: #22252b;
-  --rs-lane: #1a1c21;
-  --rs-text: #f2f3f5;
-  --rs-text-soft: #9aa0ac;
-  --rs-text-faint: #6b7280;
+  --rs-bg: #07080c;
+  --rs-card: #0f1117;
+  --rs-border: rgba(255, 255, 255, 0.08);
+  --rs-lane: #151821;
+  --rs-text: #eef0f5;
+  --rs-text-soft: #a3a9b8;
+  --rs-text-faint: #7f8596;
   --rs-brand: #f17223;
-  --rs-brand-text: #ffa35c;
-  --rs-brand-soft: #3a2415;
+  --rs-brand-text: #ffb067;
+  --rs-brand-soft: #2a1a10;
   /* On a dark card the busiest hour is the brightest. */
-  --rs-heat-0: #22252b;
-  --rs-heat-1: #1f63c6;
-  --rs-heat-2: #2f80e6;
-  --rs-heat-3: #5c9ff0;
-  --rs-heat-4: #9cc3f5;
-  --rs-heat-5: #dcebfd;
+  --rs-heat-0: #161924;
+  --rs-heat-1: #2a2552;
+  --rs-heat-2: #46389a;
+  --rs-heat-3: #7a5fd8;
+  --rs-heat-4: #c7766a;
+  --rs-heat-5: #ff9a55;
+
+  --rs-panel-2: #151821;
+  --rs-inset: #0a0c11;
+  --rs-line-soft: rgba(255, 255, 255, 0.05);
+  --rs-hover: rgba(255, 255, 255, 0.05);
+  --rs-track: rgba(255, 255, 255, 0.07);
+  --rs-seg-on: #1f2330;
+  --rs-hi: rgba(255, 255, 255, 0.035);
+  --rs-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  --rs-side-bg: rgba(10, 11, 16, 0.72);
+  --rs-orb-shell-1: #232735;
+  --rs-orb-shell-2: #0b0d13;
+  --rs-glow-a: rgba(165, 151, 255, 0.1);
+  --rs-glow-b: rgba(241, 114, 35, 0.08);
+  --rs-amber: #ffb067;
+  --rs-violet: #a597ff;
+  --rs-blue: #74afff;
+  --rs-green: #4fd8a0;
+  --rs-red: #ff7a7a;
+  --rs-t-orange: #ffb067;
+  --rs-t-green: #8ff0c6;
+  --rs-t-red: #ffb0b0;
+  --rs-t-violet: #cfc7ff;
+  --rs-t-blue: #b5d4ff;
+  --rs-t-amber: #ffd59a;
 }
 
 @theme inline {
@@ -53,11 +113,624 @@
   --color-rs-brand: var(--rs-brand);
   --color-rs-brand-text: var(--rs-brand-text);
   --color-rs-brand-soft: var(--rs-brand-soft);
+  --color-rs-panel-2: var(--rs-panel-2);
+  --color-rs-inset: var(--rs-inset);
+  --color-rs-line-soft: var(--rs-line-soft);
+  --color-rs-hover: var(--rs-hover);
+  --color-rs-track: var(--rs-track);
+  --color-rs-seg-on: var(--rs-seg-on);
+  --color-rs-amber: var(--rs-amber);
+  --color-rs-violet: var(--rs-violet);
+  --color-rs-blue: var(--rs-blue);
+  --color-rs-green: var(--rs-green);
+  --color-rs-red: var(--rs-red);
+  --color-rs-t-orange: var(--rs-t-orange);
+  --color-rs-t-green: var(--rs-t-green);
+  --color-rs-t-red: var(--rs-t-red);
+  --color-rs-t-violet: var(--rs-t-violet);
+  --color-rs-t-blue: var(--rs-t-blue);
+  --color-rs-t-amber: var(--rs-t-amber);
+  --shadow-rs: var(--rs-shadow);
   --font-sans: var(--font-plus-jakarta);
   --font-mono: var(--font-jetbrains);
 }
 
+/* The page sits on two soft glows, violet at the top right and orange at the bottom left; they stay put on scroll. */
 body {
-  background: var(--rs-bg);
+  background:
+    radial-gradient(900px 520px at 85% -12%, var(--rs-glow-a), transparent 62%),
+    radial-gradient(760px 520px at 8% 112%, var(--rs-glow-b), transparent 62%),
+    var(--rs-bg);
+  background-attachment: fixed;
   color: var(--rs-text);
+}
+
+/* A visible orange ring on whatever the keyboard reached. In the base layer, so a component can draw its own. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--rs-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   The shell (src/components/NavBar.tsx). Pages render <NavBar/> at the top of their own markup; the side menu is fixed,
+   so the page column moves over by its width from md up, and below md the menu is a bottom bar the page leaves room
+   for. Pages without the NavBar (login, sign-up, new password, the week presentation) are untouched.
+   ------------------------------------------------------------------------------------------------------------------ */
+body:has([data-rs-shell]) {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  body:has([data-rs-shell]) {
+    padding-left: 248px;
+    padding-bottom: 0;
+  }
+}
+
+@layer components {
+.rs-side {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--rs-side-bg);
+  border-top: 1px solid var(--rs-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.rs-side .rs-side-brand,
+.rs-side .rs-side-eyebrow {
+  display: none;
+}
+.rs-side-body {
+  width: 100%;
+}
+.rs-side-nav {
+  display: flex;
+  justify-content: space-around;
+  gap: 2px;
+}
+.rs-side-link {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  color: var(--rs-text-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rs-side-link:hover {
+  color: var(--rs-text);
+  background: var(--rs-hover);
+}
+.rs-side-link[aria-current="page"] {
+  color: var(--rs-text);
+  background: linear-gradient(90deg, rgba(241, 114, 35, 0.16), rgba(241, 114, 35, 0.02));
+  box-shadow: inset 0 0 0 1px rgba(241, 114, 35, 0.3);
+}
+.rs-side-link[aria-current="page"] svg {
+  color: var(--rs-amber);
+}
+@media (min-width: 48rem) {
+  .rs-side {
+    top: 0;
+    right: auto;
+    width: 248px;
+    flex-direction: column;
+    gap: 22px;
+    padding: 22px 16px;
+    border-top: 0;
+    border-right: 1px solid var(--rs-line-soft);
+    overflow-y: auto;
+  }
+  .rs-side .rs-side-brand {
+    display: flex;
+    padding: 0 4px;
+  }
+  .rs-side .rs-side-eyebrow {
+    display: flex;
+    padding: 0 12px;
+  }
+  .rs-side-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .rs-side-nav {
+    flex-direction: column;
+  }
+  .rs-side-link {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+}
+
+/* The top bar of the page column: the page's own action (Sync), the command bar button, the theme switch, the user. */
+.rs-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  border-bottom: 1px solid var(--rs-line-soft);
+}
+
+.rs-cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-inset);
+  color: var(--rs-text-faint);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-cmd-btn:hover {
+  color: var(--rs-text-soft);
+}
+@media (min-width: 64rem) {
+  .rs-cmd-btn {
+    min-width: 260px;
+    min-height: 38px;
+    padding: 0 8px 0 14px;
+  }
+}
+
+/* The theme switch: a pill with a knob, the knob on the right (and orange) in the light theme. */
+.rs-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-panel-2);
+  cursor: pointer;
+}
+.rs-switch::before {
+  /* A 44px tall hit area around the 24px pill. */
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+.rs-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d8dbe4;
+  color: #14151a;
+  transition: left 0.2s;
+}
+:root:not(.dark) .rs-switch-knob {
+  left: 23px;
+  background: var(--rs-brand);
+  color: #170a02;
+}
+
+/* The command bar (src/components/CommandBar.tsx). */
+.rs-cmdk-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+  background: rgba(5, 6, 10, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.rs-cmdk {
+  width: 100%;
+  max-width: 640px;
+  max-height: 76vh;
+  overflow-y: auto;
+  border-radius: 20px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-card);
+  color: var(--rs-text);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(241, 114, 35, 0.15);
+}
+.rs-cmdk-input {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--rs-border);
+}
+.rs-cmdk-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--rs-text);
+  font-size: 16px;
+}
+.rs-cmdk-input:focus-within {
+  box-shadow: inset 0 -2px 0 var(--rs-brand);
+}
+.rs-cmdk-input input::placeholder {
+  color: var(--rs-text-faint);
+}
+.rs-cmdk-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+}
+.rs-cmdk-group .rs-eyebrow {
+  padding: 6px 10px;
+}
+.rs-cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--rs-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-cmdk-item:hover,
+.rs-cmdk-item[aria-selected="true"] {
+  background: linear-gradient(90deg, rgba(241, 114, 35, 0.16), rgba(241, 114, 35, 0.02));
+}
+.rs-cmdk-item[aria-selected="true"] {
+  box-shadow: inset 0 0 0 1px rgba(241, 114, 35, 0.35);
+}
+.rs-cmdk-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-inset);
+  color: var(--rs-amber);
+}
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Reusable pieces for every screen. They sit in Tailwind's components layer, so a utility class on
+   the same element still wins and a screen can adjust one piece without a fight.
+   ------------------------------------------------------------------------------------------------------------------ */
+
+/* A glass panel: rounded, a faint lit corner, an inner top highlight and a soft drop shadow. */
+.rs-panel {
+  position: relative;
+  min-width: 0;
+  border-radius: 20px;
+  border: 1px solid var(--rs-border);
+  padding: 22px;
+  background: radial-gradient(120% 140% at 0% 0%, var(--rs-hi), transparent 55%), var(--rs-card);
+  box-shadow: inset 0 1px 0 var(--rs-line-soft), var(--rs-shadow);
+}
+/* The one panel that matters most on a screen, ringed in orange. */
+.rs-panel-glow {
+  border-color: rgba(241, 114, 35, 0.38);
+  box-shadow: inset 0 1px 0 var(--rs-line-soft), 0 0 0 1px rgba(241, 114, 35, 0.08), 0 20px 70px rgba(241, 114, 35, 0.1);
+}
+/* A sunken tile inside a panel. */
+.rs-tile {
+  min-width: 0;
+  border-radius: 16px;
+  border: 1px solid var(--rs-line-soft);
+  background: var(--rs-inset);
+  padding: 16px;
+}
+
+/* The mono uppercase label over a section, often with a glowing dot before it. */
+.rs-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 600 11px/1.2 var(--font-jetbrains), ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rs-text-faint);
+}
+.rs-dot {
+  --rs-dot: var(--rs-brand);
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rs-dot);
+  box-shadow: 0 0 10px var(--rs-dot);
+}
+.rs-dot-green {
+  --rs-dot: var(--rs-green);
+}
+.rs-dot-violet {
+  --rs-dot: var(--rs-violet);
+}
+.rs-dot-blue {
+  --rs-dot: var(--rs-blue);
+}
+.rs-dot-red {
+  --rs-dot: var(--rs-red);
+}
+
+/* The orb: a glass sphere with a lit liquid level that waves gently (src/components/Orb.tsx draws one). The level is the
+   fill's height; the tone classes change the liquid and the glow; red also pulses, for what needs attention. */
+.rs-orb {
+  --rs-orb-top: #ff9a55;
+  --rs-orb-bottom: #b4400d;
+  --rs-orb-glow: rgba(241, 114, 35, 0.25);
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 132px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid var(--rs-border);
+  background: radial-gradient(circle at 50% 35%, var(--rs-orb-shell-1), var(--rs-orb-shell-2) 72%);
+  box-shadow: 0 0 50px var(--rs-orb-glow), inset 0 -18px 40px rgba(0, 0, 0, 0.35);
+}
+.rs-orb-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, var(--rs-orb-top), var(--rs-orb-bottom));
+  box-shadow: inset 0 8px 14px rgba(255, 255, 255, 0.25);
+  transition: height 0.6s;
+}
+.rs-orb-fill::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -7px;
+  width: 200%;
+  height: 14px;
+  background: radial-gradient(ellipse at 25% 100%, var(--rs-orb-top) 58%, transparent 61%) 0 0 / 50% 100% repeat-x;
+  animation: rs-wave 3.6s linear infinite;
+}
+.rs-orb-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.55), transparent 22%),
+    radial-gradient(circle at 70% 80%, rgba(255, 255, 255, 0.1), transparent 40%);
+}
+.rs-orb-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.rs-orb-green {
+  --rs-orb-top: #7ef0c1;
+  --rs-orb-bottom: #148a5c;
+  --rs-orb-glow: rgba(79, 216, 160, 0.25);
+}
+.rs-orb-violet {
+  --rs-orb-top: #c3b9ff;
+  --rs-orb-bottom: #5b48d6;
+  --rs-orb-glow: rgba(165, 151, 255, 0.28);
+}
+.rs-orb-blue {
+  --rs-orb-top: #a9ccff;
+  --rs-orb-bottom: #2a6fd6;
+  --rs-orb-glow: rgba(116, 175, 255, 0.26);
+}
+.rs-orb-red {
+  --rs-orb-top: #ffb0a8;
+  --rs-orb-bottom: #c42f2f;
+  --rs-orb-glow: rgba(255, 98, 98, 0.45);
+  animation: rs-pulse 1.8s ease-in-out infinite;
+}
+.rs-orb-sm {
+  width: 76px;
+  height: 76px;
+}
+.rs-orb-xs {
+  width: 44px;
+  height: 44px;
+}
+@keyframes rs-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes rs-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 26px var(--rs-orb-glow);
+  }
+  50% {
+    box-shadow: 0 0 70px var(--rs-orb-glow), 0 0 0 8px rgba(255, 98, 98, 0.12);
+  }
+}
+@keyframes rs-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.rs-twinkle {
+  animation: rs-twinkle 2.8s ease-in-out infinite;
+}
+
+/* A segmented control: a pill row of buttons or links; the chosen one carries .rs-on or aria-pressed / aria-current. */
+.rs-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-inset);
+}
+.rs-seg > button,
+.rs-seg > a {
+  min-height: 32px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rs-text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rs-seg > .rs-on,
+.rs-seg > [aria-pressed="true"],
+.rs-seg > [aria-selected="true"],
+.rs-seg > [aria-current="page"] {
+  background: var(--rs-seg-on);
+  color: var(--rs-text);
+  box-shadow: 0 0 0 1px var(--rs-border), 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* A small rounded label; the tone classes pair a tint with its readable status text. */
+.rs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-hover);
+  color: var(--rs-text-soft);
+  font: 700 11px/1 var(--font-plus-jakarta), system-ui, sans-serif;
+  white-space: nowrap;
+}
+.rs-chip-orange {
+  color: var(--rs-t-orange);
+  background: rgba(241, 114, 35, 0.12);
+  border-color: rgba(241, 114, 35, 0.38);
+}
+.rs-chip-green {
+  color: var(--rs-t-green);
+  background: rgba(79, 216, 160, 0.12);
+  border-color: rgba(79, 216, 160, 0.38);
+}
+.rs-chip-red {
+  color: var(--rs-t-red);
+  background: rgba(255, 122, 122, 0.12);
+  border-color: rgba(255, 122, 122, 0.4);
+}
+.rs-chip-violet {
+  color: var(--rs-t-violet);
+  background: rgba(165, 151, 255, 0.12);
+  border-color: rgba(165, 151, 255, 0.38);
+}
+.rs-chip-blue {
+  color: var(--rs-t-blue);
+  background: rgba(116, 175, 255, 0.12);
+  border-color: rgba(116, 175, 255, 0.38);
+}
+.rs-chip-amber {
+  color: var(--rs-t-amber);
+  background: rgba(255, 196, 100, 0.14);
+  border-color: rgba(255, 196, 100, 0.4);
+}
+
+/* A keyboard key, as in "Ctrl K" or "Esc". */
+.rs-kbd {
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-panel-2);
+  color: var(--rs-text-soft);
+  font: 600 11px/1 var(--font-jetbrains), ui-monospace, monospace;
+}
+
+/* Buttons: the neutral one, the orange primary (dark text: white on orange fails 4.5:1) and a small size. */
+.rs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--rs-border);
+  background: var(--rs-panel-2);
+  color: var(--rs-text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rs-btn:hover {
+  background: var(--rs-hover);
+}
+.rs-btn-primary {
+  background: linear-gradient(180deg, #ff8a40, #f17223);
+  border-color: rgba(255, 180, 120, 0.5);
+  color: #170a02;
+  box-shadow: 0 0 24px rgba(241, 114, 35, 0.35);
+}
+.rs-btn-primary:hover {
+  background: linear-gradient(180deg, #ff9a55, #f17223);
+}
+.rs-btn-sm {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+/* A thin progress bar: .rs-bar holds an <i> whose width is the share done. */
+.rs-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--rs-track);
+}
+.rs-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9a55, #f17223);
+  box-shadow: 0 0 12px rgba(241, 114, 35, 0.6);
+}
+
+} /* @layer components */
+
+/* Motion off for whoever asked the system for less of it: no wave, no pulse, no twinkle, no slides. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
