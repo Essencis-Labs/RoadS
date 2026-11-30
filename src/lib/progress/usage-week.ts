@@ -91,6 +91,31 @@ function machineCard(m: MachineFront, totalMinutes: number): Card {
   };
 }
 
+/** A platform's card in the computers' rows, from what its page shows (read by hand, so matched by the words of each
+ *  item): each value says the period the page counts it over, and a row the page has nothing for says so. No money. */
+export function platformCard(title: string, items: { label: string; value: string }[]): Card {
+  const all = items.map((it) => `${it.label}: ${it.value}`).join(" | ");
+  const find = (re: RegExp) => all.match(re);
+  const none = "não disponível na página";
+  const requests = find(/14 dias:[^|]*?([\d.]+) requisições/);
+  const tokens = find(/Tokens \(14 dias\): ([^|]+)/);
+  const machine = find(/([\d.,]+) de [\d.,]+ h no mês/);
+  const sessions = find(/(\d+) sessões \+ (\d+) no computador/);
+  const models = find(/Modelos: ([^|]+)/);
+  return {
+    title,
+    rows: [
+      { label: T.messages, value: none },
+      { label: T.inputTokens, value: tokens ? `${tokens[1].trim()} em 14 dias (entrada e saída juntas)` : none },
+      { label: T.outputTokens, value: tokens ? "junto com a entrada" : none },
+      { label: T.agentHours, value: machine ? `${machine[1]} h de máquina no mês` : none },
+      { label: T.sessionsSubagents, value: sessions ? `${Number(sessions[1]) + Number(sessions[2])} no mês · ${none}` : none },
+      { label: T.requests, value: requests ? `${requests[1]} em 14 dias` : none },
+      { label: T.models, value: models ? models[1].trim() : none },
+    ],
+  };
+}
+
 function hoursTable(machines: MachineFront[], dates: string[]): HoursTable {
   const dayOf = (m: MachineFront, date: string) => (m.days ?? []).find((d) => d.date === date);
   const sums = { messages: 0, agent: machines.map(() => 0) };
@@ -162,7 +187,7 @@ export function usageWeekView(row: UsageWeekRow): UsageWeekView {
     cards: [
       ...machines.map((m) => machineCard(m, sum((x) => x.agentMinutes))),
       // No money anywhere a platform is shown: its card tells the work done, not what it cost.
-      ...platforms.map((p): Card => withoutMoney({ title: platformTitle(p.name, ddmm(p.readAt)), rows: (p.items ?? []).map((it) => ({ label: it.label, value: it.value })) })),
+      ...platforms.map((p): Card => platformCard(platformTitle(p.name, ddmm(p.readAt)), p.items ?? [])),
     ],
     heat: withLevels(heat),
     hours: machines.length > 0 ? hoursTable(machines, dates) : null,

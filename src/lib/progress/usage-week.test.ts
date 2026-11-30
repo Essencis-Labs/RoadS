@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MachineFront, ProgressContent, UsageModel } from "../progress-report.ts";
-import { heatLevels, loadUsageWeek, usageWeekView, weekNav, withoutMoney, type UsageWeekPorts, type UsageWeekRow } from "./usage-week.ts";
+import { heatLevels, loadUsageWeek, usageWeekView, weekNav, withoutMoney, platformCard, type UsageWeekPorts, type UsageWeekRow } from "./usage-week.ts";
 
 const zeros = (): number[] => Array(24).fill(0);
 const hourly = (cells: Record<number, number>): number[] => zeros().map((_, h) => cells[h] ?? 0);
@@ -121,10 +121,26 @@ test("one card per machine with its seven rows, models by share of requests", ()
   ]);
 });
 
-test("a platform's card is its name, the day it was read and its items, with no money", () => {
+test("a platform's card has the computers' rows, each from its page with its period, never money", () => {
   const v = usageWeekView(withFronts());
   assert.equal(v.cards[2].title, "Gama · lido em 28/11");
-  assert.deepEqual(v.cards[2].rows, [{ label: "Últimos dias", value: "300 requisições" }]);
+  assert.deepEqual(v.cards[2].rows.map((r) => r.label), v.cards[0].rows.map((r) => r.label));
+  assert.ok(v.cards[2].rows.every((r) => !r.value.includes("USD")));
+  const page = platformCard("P", [
+    { label: "Últimos 14 dias", value: "USD 945,36 · 6.257 requisições" },
+    { label: "Tokens (14 dias)", value: "710,6M" },
+    { label: "Nuvem", value: "145,6 de 250 h no mês · 117 sessões + 4 no computador" },
+    { label: "Modelos", value: "Opus 5.5 · Haiku 4.5 no roteamento" },
+  ]);
+  assert.deepEqual(page.rows.map((r) => r.value), [
+    "não disponível na página",
+    "710,6M em 14 dias (entrada e saída juntas)",
+    "junto com a entrada",
+    "145,6 h de máquina no mês",
+    "121 no mês · não disponível na página",
+    "6.257 em 14 dias",
+    "Opus 5.5 · Haiku 4.5 no roteamento",
+  ]);
 });
 
 test("the heatmap has one row per day of any machine, each hour the sum of the machines", () => {
