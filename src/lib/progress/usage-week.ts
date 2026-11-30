@@ -4,7 +4,7 @@
 // report's own: nothing here measures clock hours or agents at the same time. Pure on purpose: no
 // "server-only", no "@/" imports; the reading is behind ports (see src/app/dashboard/usage-data.ts).
 import { localDay, type MachineFront, type ProgressContent, type UsageModel } from "../progress-report.ts";
-import { USAGE_WEEK as T, joinNames, platformTitle, rangeLabel } from "../text/usage-week.ts";
+import { USAGE_WEEK as T, joinNames, monthLabel, platformTitle, rangeLabel, sentCount, weekTileNote } from "../text/usage-week.ts";
 import { friendlyModel } from "./usage-parse.ts";
 import { formatClock, formatTokens } from "./usage-report.ts";
 import { weekOfPeriod } from "./week.ts";
@@ -38,6 +38,11 @@ const finite = (n: unknown): number => (typeof n === "number" && Number.isFinite
 const count = (n: unknown): string => integer.format(finite(n));
 const hours = (minutes: number): string => oneDecimal.format(Math.round((finite(minutes) / 60) * 10) / 10);
 const ddmm = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+/** "21/11 a 27/11", in São Paulo. The end of a period is exclusive: its last day is the one just before it. */
+function periodRange(start: string, end: string): string {
+  const lastInstant = new Date(Math.max(Date.parse(start), Date.parse(end) - 1));
+  return rangeLabel(ddmm(localDay(start)), ddmm(localDay(lastInstant)));
+}
 const dayLabel = (date: string): string => `${WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()] ?? ""} ${ddmm(date)}`;
 
 /** Always 24 whole, non-negative cells: older data may be short or odd. */
@@ -142,9 +147,7 @@ function hoursTable(machines: MachineFront[], dates: string[]): HoursTable {
 
 export function usageWeekView(row: UsageWeekRow): UsageWeekView {
   const usage: Partial<UsageModel> = row.content?.usage ?? {};
-  // The end of a period is exclusive: its last day is the one just before it.
-  const lastInstant = new Date(Math.max(Date.parse(row.period_start), Date.parse(row.period_end) - 1));
-  const range = rangeLabel(ddmm(localDay(row.period_start)), ddmm(localDay(lastInstant)));
+  const range = periodRange(row.period_start, row.period_end);
   const machines = usage.fronts?.machines ?? [];
   const platforms = usage.fronts?.platforms ?? [];
   const fronts = [...machines, ...platforms].map((f) => f.name);
@@ -197,7 +200,35 @@ export function usageWeekView(row: UsageWeekRow): UsageWeekView {
 
 /* ---------- which sent report, and its neighbours ---------- */
 
-export type SentRef = { id: string; period_start: string };
+/** `fronts`: the report measured its fronts (computers and platforms), else it carries only totals. */
+export type SentRef = { id: string; period_start: string; period_end: string; fronts: boolean };
+
+/** A row of the list query: the first machine's and first platform's names stand for "has fronts" (light to read). */
+export type SentRow = { id: string; period_start: string; period_end: string; first_machine?: string | null; first_platform?: string | null };
+
+export function sentRef(row: SentRow): SentRef {
+  return { id: row.id, period_start: row.period_start, period_end: row.period_end, fronts: row.first_machine != null || row.first_platform != null };
+}
+
+export type WeekBlockItem = { id: string; label: string; fronts: boolean; current: boolean };
+export type WeekBlock = { months: { label: string; items: WeekBlockItem[] }[]; count: number; footer: string };
+
+export { weekTileNote };
+
+/** Every sent week at once, grouped by the month (in São Paulo) its period starts in; `list` is newest first. */
+export function weekBlock(list: SentRef[], selectedId: string | null): WeekBlock {
+  const months: WeekBlock["months"] = [];
+  let key = "";
+  for (const r of list) {
+    const day = localDay(r.period_start);
+    if (day.slice(0, 7) !== key) {
+      key = day.slice(0, 7);
+      months.push({ label: monthLabel(day.slice(0, 4), Number(day.slice(5, 7))), items: [] });
+    }
+    months[months.length - 1].items.push({ id: r.id, label: periodRange(r.period_start, r.period_end), fronts: r.fronts, current: r.id === selectedId });
+  }
+  return { months, count: list.length, footer: sentCount(list.length) };
+}
 export type WeekNav = { selectedId: string | null; previousId: string | null; nextId: string | null };
 
 /** `list` is newest first. The requested id when it is one of them, else the latest; previous is older, next newer. */
@@ -215,14 +246,14 @@ export type UsageWeekPorts = {
 };
 
 /** `weekStart`: the Monday of the week the report belongs to (weekOfPeriod), the address of its presentation. */
-export type UsageWeek = WeekNav & { view: UsageWeekView; weekStart: string };
+export type UsageWeek = WeekNav & { view: UsageWeekView; weekStart: string; block: WeekBlock };
 
 export async function loadUsageWeek(ports: UsageWeekPorts, requested: string | string[] | undefined): Promise<UsageWeek | null> {
-  const list = await ports.listSent();
-  const nav = weekNav(list ?? [], requested);
+  const list = (await ports.listSent()) ?? [];
+  const nav = weekNav(list, requested);
   if (!nav.selectedId) return null;
   const row = await ports.readSent(nav.selectedId);
-  return row ? { ...nav, view: usageWeekView(row), weekStart: weekOfPeriod(row) } : null;
+  return row ? { ...nav, view: usageWeekView(row), weekStart: weekOfPeriod(row), block: weekBlock(list, nav.selectedId) } : null;
 }
 
 /** A card with no money: every "USD …" amount leaves its value, and a row left with nothing to say goes (the week's
