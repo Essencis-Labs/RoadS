@@ -28,6 +28,22 @@ export const USAGE_WEEK = {
   noFronts: "Esta semana mostra só os totais do resumo: a medição por computador e plataforma começou depois.",
 } as const;
 
+/** The block that shows every sent week at once. */
+export const WEEK_BLOCK = {
+  toggle: "trocar semana",
+  label: "Semanas enviadas",
+  withFronts: "3 frentes",
+  totalsOnly: "só totais",
+  months: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+} as const;
+
+/** "novembro 2026" (`month` 1..12). */
+export const monthLabel = (year: string, month: number): string => `${WEEK_BLOCK.months[month - 1] ?? ""} ${year}`;
+/** A week's tile, second line: whether the report measured its fronts or carries only totals. */
+export const weekTileNote = (fronts: boolean): string => (fronts ? WEEK_BLOCK.withFronts : WEEK_BLOCK.totalsOnly);
+/** "13 resumos enviados · o mais recente primeiro". */
+export const sentCount = (n: number): string => `${n} ${n === 1 ? "resumo enviado" : "resumos enviados"} · o mais recente primeiro`;
+
 /** "<machine> agente": a column of the per-day table. */
 export const machineAgentColumn = (machine: string): string => `${machine} agente`;
 /** "Pedidos <machine>": first and last typed prompt of the day on that machine. */

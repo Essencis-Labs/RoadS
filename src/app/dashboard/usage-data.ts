@@ -1,7 +1,7 @@
 import "server-only";
 import type { ProgressReportRow } from "@/lib/progress-report";
 import { resolveContent } from "@/lib/progress/resolve";
-import { loadUsageWeek, type SentRef, type UsageWeek, type UsageWeekPorts } from "@/lib/progress/usage-week";
+import { loadUsageWeek, sentRef, type SentRow, type UsageWeek, type UsageWeekPorts } from "@/lib/progress/usage-week";
 import { createClient } from "@/lib/supabase/server";
 
 // "Uso de IA na semana" on the Dashboard: the SENT reports, read with the viewer's own client so Row Level
@@ -23,13 +23,14 @@ async function ports(): Promise<UsageWeekPorts> {
     listSent: async () => {
       const { data, error } = await supabase
         .from("progress_reports")
-        .select("id, period_start")
+        // Two short json paths stand for "the report has fronts": the whole usage is far heavier than the list needs.
+        .select("id, period_start, period_end, first_machine:content->usage->fronts->machines->0->>name, first_platform:content->usage->fronts->platforms->0->>name")
         .eq("produto", PRODUCT)
         .eq("status", "sent")
         .order("period_start", { ascending: false })
         .limit(60);
       if (failed("list", error)) return null;
-      return (data ?? []) as SentRef[];
+      return ((data ?? []) as unknown as SentRow[]).map(sentRef);
     },
     readSent: async (id) => {
       const { data, error } = await supabase

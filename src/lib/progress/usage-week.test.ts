@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MachineFront, ProgressContent, UsageModel } from "../progress-report.ts";
-import { heatLevels, loadUsageWeek, usageWeekView, weekNav, withoutMoney, platformCard, type UsageWeekPorts, type UsageWeekRow } from "./usage-week.ts";
+import {
+  heatLevels,
+  loadUsageWeek,
+  usageWeekView,
+  weekBlock,
+  weekNav,
+  weekTileNote,
+  withoutMoney,
+  platformCard,
+  sentRef,
+  type SentRef,
+  type UsageWeekPorts,
+  type UsageWeekRow,
+} from "./usage-week.ts";
 
 const zeros = (): number[] => Array(24).fill(0);
 const hourly = (cells: Record<number, number>): number[] => zeros().map((_, h) => cells[h] ?? 0);
@@ -204,11 +217,53 @@ test("a report without fronts shows its totals and its usage heatmap, with the n
   assert.deepEqual(empty.heat, []);
 });
 
-const list = [
-  { id: "c", period_start: "2026-11-21T03:00:00Z" },
-  { id: "b", period_start: "2026-11-14T03:00:00Z" },
-  { id: "a", period_start: "2026-11-07T03:00:00Z" },
+const list: SentRef[] = [
+  { id: "c", period_start: "2026-11-21T03:00:00Z", period_end: "2026-11-28T03:00:00Z", fronts: true },
+  { id: "b", period_start: "2026-11-14T03:00:00Z", period_end: "2026-11-21T03:00:00Z", fronts: false },
+  { id: "a", period_start: "2026-11-07T03:00:00Z", period_end: "2026-11-14T03:00:00Z", fronts: false },
 ];
+
+test("the week block: every sent report, grouped by the month it starts in, newest first, the chosen one marked", () => {
+  const all: SentRef[] = [
+    ...list,
+    // Starts on 01/11 00:00 in São Paulo (03:00Z): November, not October.
+    { id: "n1", period_start: "2026-11-01T03:00:00Z", period_end: "2026-11-07T03:00:00Z", fronts: false },
+    // Starts on 31/10 in São Paulo although it is already 01/11 in UTC.
+    { id: "o31", period_start: "2026-11-01T02:00:00Z", period_end: "2026-11-01T03:00:00Z", fronts: false },
+    { id: "s", period_start: "2026-09-28T03:00:00Z", period_end: "2026-10-01T03:00:00Z", fronts: false },
+  ];
+  const block = weekBlock(all, "b");
+  assert.deepEqual(
+    block.months.map((m) => [m.label, m.items.map((i) => i.id)]),
+    [
+      ["novembro 2026", ["c", "b", "a", "n1"]],
+      ["outubro 2026", ["o31"]],
+      ["setembro 2026", ["s"]],
+    ]
+  );
+  assert.deepEqual(block.months[0].items[0], { id: "c", label: "21/11 a 27/11", fronts: true, current: false });
+  assert.deepEqual(block.months[0].items[1], { id: "b", label: "14/11 a 20/11", fronts: false, current: true });
+  // A one-day period (end exclusive) reads as that day to itself.
+  assert.equal(block.months[1].items[0].label, "31/10 a 31/10");
+  assert.equal(block.months[2].items[0].label, "28/09 a 30/09");
+  assert.equal(block.count, 6);
+  assert.equal(block.footer, "6 resumos enviados · o mais recente primeiro");
+  assert.equal(weekBlock(all.slice(0, 1), "c").footer, "1 resumo enviado · o mais recente primeiro");
+  assert.deepEqual(weekBlock([], null), { months: [], count: 0, footer: "0 resumos enviados · o mais recente primeiro" });
+});
+
+test("the week block's tile says whether the report has fronts or only totals", () => {
+  assert.equal(weekTileNote(true), "3 frentes");
+  assert.equal(weekTileNote(false), "só totais");
+});
+
+test("a sent report's row from the list query: fronts when it names a first machine or a first platform", () => {
+  const base = { id: "x", period_start: "2026-11-21T03:00:00Z", period_end: "2026-11-28T03:00:00Z" };
+  assert.deepEqual(sentRef({ ...base, first_machine: "M", first_platform: null }), { ...base, fronts: true });
+  assert.deepEqual(sentRef({ ...base, first_machine: null, first_platform: "P" }), { ...base, fronts: true });
+  assert.deepEqual(sentRef({ ...base, first_machine: null, first_platform: null }), { ...base, fronts: false });
+  assert.deepEqual(sentRef({ ...base }), { ...base, fronts: false });
+});
 
 test("navigation: the latest sent by default; previous is older, next is newer", () => {
   assert.deepEqual(weekNav(list, undefined), { selectedId: "c", previousId: "b", nextId: null });
@@ -240,6 +295,8 @@ test("loading: reads the chosen sent report and builds its view with the navigat
   assert.equal(week?.previousId, "a");
   assert.equal(week?.nextId, "c");
   assert.equal(week?.view.range, "21/11 a 27/11");
+  // The block of every sent week comes with it, the chosen one marked.
+  assert.deepEqual(week?.block.months[0].items.map((i) => [i.id, i.current]), [["c", false], ["b", true], ["a", false]]);
 });
 
 test("loading: nothing sent, nothing readable (RLS) or a failed read means no section", async () => {
