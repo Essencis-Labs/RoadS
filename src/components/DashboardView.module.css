@@ -1,18 +1,129 @@
-/* The Dashboard's board flow: the dashes that run along the ribbon, from the sprint towards the statuses. The global
-   reduced-motion rule (globals.css) already stops every animation; this one says so again, so the flow holds still on
-   its own as well. */
-.dash {
-  animation: flow 2.4s linear infinite;
+/* The Dashboard's board flow, in motion: the burst at the start breathes, its rays and dashed ring turn slowly; a light
+   sweeps along the ribbon and particles with a faint tail run it towards the statuses; drops fall down to each status,
+   as many as its share of the sprint (flowDrops), and ripple where they land. The global reduced-motion rule
+   (globals.css) already stops every animation; this one says so again, so the flow holds still on its own as well. */
+.core,
+.ring,
+.rays {
+  transform-box: view-box;
+  transform-origin: 120px 120px;
+}
+.core {
+  animation: breathe 4s ease-in-out infinite;
+}
+.ring {
+  animation: spin 40s linear infinite reverse;
+}
+.rays {
+  animation: spin 60s linear infinite;
+}
+.sweep {
+  animation: sweep 3.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.particle {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 0 200;
+  opacity: 0;
+  animation: travel 4s linear infinite;
+}
+.tail {
+  stroke-dasharray: 5 200;
+}
+.drop {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 0 200;
+  opacity: 0;
+  animation: fall 2.4s cubic-bezier(0.55, 0, 0.85, 0.5) infinite;
+}
+.ripple {
+  fill: none;
+  stroke-width: 2;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ripple 2.4s ease-out infinite;
 }
 
-@keyframes flow {
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+@keyframes spin {
   to {
-    stroke-dashoffset: -60;
+    transform: rotate(360deg);
+  }
+}
+@keyframes sweep {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: -30;
+  }
+}
+@keyframes travel {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes fall {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  10%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes ripple {
+  0%,
+  88% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  92% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
   }
 }
 
+/* For whoever asked the system for less motion: the flow holds still, and what only exists to move is not drawn. */
 @media (prefers-reduced-motion: reduce) {
-  .dash {
+  .core,
+  .ring,
+  .rays {
     animation: none;
+  }
+  .sweep,
+  .particle,
+  .drop,
+  .ripple {
+    display: none;
   }
 }

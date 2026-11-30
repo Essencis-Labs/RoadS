@@ -486,6 +486,7 @@ body:has([data-rs-shell]) {
 /* The orb: a glass sphere with a lit liquid level that waves gently (src/components/Orb.tsx draws one). The level is the
    fill's height; the tone classes change the liquid and the glow; red also pulses, for what needs attention. */
 .rs-orb {
+  container-type: size;
   --rs-orb-top: #ff9a55;
   --rs-orb-bottom: #b4400d;
   --rs-orb-glow: rgba(241, 114, 35, 0.25);
@@ -499,24 +500,72 @@ body:has([data-rs-shell]) {
   background: radial-gradient(circle at 50% 35%, var(--rs-orb-shell-1), var(--rs-orb-shell-2) 72%);
   box-shadow: 0 0 50px var(--rs-orb-glow), inset 0 -18px 40px rgba(0, 0, 0, 0.35);
 }
+/* The liquid: it fills up to its level when it appears (and eases to a new level after); its body holds the bubbles
+   and the drifting light band; the surface is two sine waves, the back one fainter and slower, going the other way,
+   both rising and falling a little. Sizes are in container units, so the small orbs get small waves. */
 .rs-orb-fill {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(180deg, var(--rs-orb-top), var(--rs-orb-bottom));
-  box-shadow: inset 0 8px 14px rgba(255, 255, 255, 0.25);
   transition: height 0.6s;
+  animation: rs-fill-in 1.6s cubic-bezier(0.22, 1.25, 0.36, 1) both;
 }
-.rs-orb-fill::before {
+.rs-orb-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--rs-orb-top), var(--rs-orb-bottom) 92%);
+  box-shadow: inset 0 6cqh 10cqh rgba(255, 255, 255, 0.18);
+}
+.rs-orb-body::after {
   content: "";
   position: absolute;
+  inset: -20% -60%;
+  mix-blend-mode: soft-light;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.55) 50%, transparent 60%);
+  animation: rs-sheen 7s ease-in-out infinite;
+}
+.rs-orb-wave {
+  position: absolute;
   left: 0;
-  top: -7px;
+  bottom: calc(100% - 1px);
+  display: block;
   width: 200%;
-  height: 14px;
-  background: radial-gradient(ellipse at 25% 100%, var(--rs-orb-top) 58%, transparent 61%) 0 0 / 50% 100% repeat-x;
-  animation: rs-wave 3.6s linear infinite;
+  height: 11cqh;
+  fill: var(--rs-orb-top);
+  animation:
+    rs-wave 3.8s linear infinite,
+    rs-bob 3.1s ease-in-out -0.8s infinite;
+}
+.rs-orb-wave-back {
+  height: 14cqh;
+  opacity: 0.45;
+  fill: #fff;
+  animation:
+    rs-wave 6.5s linear infinite reverse,
+    rs-bob 4.2s ease-in-out infinite;
+}
+.dark .rs-orb-wave-back {
+  opacity: 0.5;
+  fill: var(--rs-orb-top);
+  filter: brightness(1.25);
+}
+.rs-orb-red .rs-orb-wave {
+  animation-duration: 2.2s, 1.6s;
+}
+.rs-orb-red .rs-orb-wave-back {
+  animation-duration: 3.4s, 2s;
+}
+.rs-orb-bubble {
+  position: absolute;
+  bottom: -6%;
+  width: 4.5cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.25) 60%, transparent 70%);
+  animation: rs-rise 4s ease-in infinite;
 }
 .rs-orb-shine {
   position: absolute;
@@ -564,6 +613,48 @@ body:has([data-rs-shell]) {
 @keyframes rs-wave {
   to {
     transform: translateX(-50%);
+  }
+}
+@keyframes rs-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 1.6cqh;
+  }
+}
+@keyframes rs-fill-in {
+  from {
+    height: 0;
+  }
+}
+@keyframes rs-sheen {
+  0% {
+    transform: translateX(-45%);
+  }
+  60%,
+  100% {
+    transform: translateX(45%);
+  }
+}
+@keyframes rs-rise {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate(1.5cqw, -45cqh) scale(0.9);
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate(-1cqw, -80cqh) scale(1);
+    opacity: 0;
   }
 }
 @keyframes rs-pulse {

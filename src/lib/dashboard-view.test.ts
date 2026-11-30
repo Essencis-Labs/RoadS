@@ -6,6 +6,7 @@ import {
   dashboardTabs,
   deliveries,
   doneShare,
+  flowDrops,
   filterItems,
   initialTab,
   kpiOrbs,
@@ -108,4 +109,13 @@ test("the address of a tab keeps the other parameters and sets ?tab=, Sprint dro
   assert.equal(tabSearch("?tab=uso", "sprint"), "");
   assert.equal(tabSearch("", "sprint"), "");
   assert.equal(tabSearch("?uso=abc&tab=uso", "sprint"), "?uso=abc&tab=sprint");
+});
+
+test("the flow drops into each status as many drops as its share of the sprint, of eight", () => {
+  assert.deepEqual(flowDrops({ open: 6, dev: 4, blocker: 1, done: 9, total: 20 }), { open: 2, dev: 2, blocker: 1, done: 4 });
+});
+
+test("a status with items always gets a drop; an empty one gets none", () => {
+  assert.deepEqual(flowDrops({ open: 0, dev: 1, blocker: 0, done: 40, total: 41 }), { open: 0, dev: 1, blocker: 0, done: 8 });
+  assert.deepEqual(flowDrops({ open: 0, dev: 0, blocker: 0, done: 0, total: 0 }), { open: 0, dev: 0, blocker: 0, done: 0 });
 });

@@ -99,3 +99,10 @@ export function tabSearch(search: string, tab: DashboardTab): string {
   const query = params.toString();
   return query ? `?${query}` : "";
 }
+
+/** How many drops fall into each status in the board flow: its share of the sprint, of eight; a status with items gets
+ *  at least one, an empty one none. */
+export function flowDrops(counts: StatusCounts): Record<StatusKey, number> {
+  const drops = (n: number) => (n > 0 && counts.total > 0 ? Math.max(1, Math.round((n / counts.total) * 8)) : 0);
+  return { open: drops(counts.open), dev: drops(counts.dev), blocker: drops(counts.blocker), done: drops(counts.done) };
+}

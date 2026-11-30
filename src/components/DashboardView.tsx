@@ -11,6 +11,7 @@ import {
   chipClass,
   deliveries,
   doneShare,
+  flowDrops,
   filterItems,
   kpiOrbs,
   sprintCounts,
@@ -207,6 +208,16 @@ const RAYS: [number, number][] = [[40, 90], [60, 50], [118, 32], [182, 54], [34,
 const SPARKS_A: [number, number, number][] = [[48, 100, 1.6], [70, 60, 1.2], [96, 42, 1.5], [160, 68, 1.3], [40, 170, 1.4], [86, 200, 1.2], [150, 198, 1.6]];
 const SPARKS_B: [number, number, number][] = [[60, 120, 1.1], [140, 50, 1.2], [104, 184, 1.2], [170, 150, 1.4], [194, 170, 1.1], [30, 120, 1]];
 const RIBBON = "M150 120 C 250 120, 260 56, 360 56 L 800 56";
+// The particles that run along the ribbon: seconds per run, start (negative: already on the way), width and color.
+const PARTICLES: [number, number, number, string][] = [
+  [3.6, 0, 5, "#fff"],
+  [4.4, -1.2, 3.5, "#ffd2ad"],
+  [3.2, -2.1, 4, "#fff"],
+  [5.2, -3.3, 3, "#d9c8ff"],
+  [4.0, -2.8, 4.5, "#fff"],
+  [4.8, -0.6, 3, "#cfe2ff"],
+];
+const DROP_SECONDS = 2.4;
 
 function BoardFlow({
   counts,
@@ -219,6 +230,7 @@ function BoardFlow({
   onPick: (k: StatusKey) => void;
   onClear: () => void;
 }) {
+  const drops = flowDrops(counts);
   return (
     <section aria-label={VIEW.flowLabel} className="rs-panel">
       <div className="flex flex-wrap items-stretch gap-5">
@@ -260,10 +272,25 @@ function BoardFlow({
                 <stop offset="0" stopColor="#c58cff" />
                 <stop offset="1" stopColor="#a597ff" stopOpacity=".15" />
               </linearGradient>
+              <linearGradient id="dashboard-sweep" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#fff" stopOpacity="0" />
+                <stop offset=".5" stopColor="#fff" />
+                <stop offset="1" stopColor="#fff" stopOpacity="0" />
+              </linearGradient>
+              <filter id="dashboard-glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="2.2" result="b" />
+                <feMerge>
+                  <feMergeNode in="b" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="dashboard-soft" x="-10%" y="-50%" width="120%" height="200%">
+                <feGaussianBlur stdDeviation="4" />
+              </filter>
             </defs>
-            <circle cx="120" cy="120" r="88" fill="url(#dashboard-burst)" />
-            <circle cx="120" cy="120" r="100" fill="none" strokeDasharray="2 6" style={{ stroke: "var(--rs-border)" }} />
-            <g stroke="#f5a36b" strokeOpacity=".45" strokeWidth="1">
+            <circle className={styles.core} cx="120" cy="120" r="88" fill="url(#dashboard-burst)" />
+            <circle className={styles.ring} cx="120" cy="120" r="100" fill="none" strokeDasharray="2 6" style={{ stroke: "var(--rs-border)" }} />
+            <g className={styles.rays} stroke="#f5a36b" strokeOpacity=".45" strokeWidth="1">
               {RAYS.map(([x, y]) => (
                 <line key={`${x}-${y}`} x1="120" y1="120" x2={x} y2={y} />
               ))}
@@ -279,12 +306,42 @@ function BoardFlow({
               ))}
             </g>
             <path d={RIBBON} fill="none" stroke="url(#dashboard-ribbon)" strokeWidth="28" strokeLinecap="round" opacity=".9" />
-            <path className={styles.dash} d={RIBBON} fill="none" stroke="#fff" strokeWidth="22" strokeDasharray="1 5" opacity=".3" />
+            <path
+              className={styles.sweep}
+              d={RIBBON}
+              pathLength={100}
+              fill="none"
+              stroke="url(#dashboard-sweep)"
+              strokeWidth="26"
+              strokeLinecap="round"
+              strokeDasharray="22 130"
+              opacity=".55"
+              filter="url(#dashboard-soft)"
+            />
+            {PARTICLES.map(([seconds, delay, width, color]) => {
+              const timing = { animationDuration: `${seconds}s`, animationDelay: `${delay}s` };
+              return (
+                <g key={`${seconds}${delay}`}>
+                  <path className={`${styles.particle} ${styles.tail}`} d={RIBBON} pathLength={100} stroke={color} strokeOpacity=".35" strokeWidth={width * 0.7} style={timing} />
+                  <path className={styles.particle} d={RIBBON} pathLength={100} stroke={color} strokeWidth={width} filter="url(#dashboard-glow)" style={timing} />
+                </g>
+              );
+            })}
             {STATUS_KEYS.map((k) => (
               <g key={k} opacity={branchOpacity(filter, k)} style={{ transition: "opacity .3s" }}>
                 <line x1={NODE_X[k]} y1="72" x2={NODE_X[k]} y2="168" stroke="url(#dashboard-drop)" strokeWidth="3" />
                 <circle cx={NODE_X[k]} cy="184" r="13" style={{ fill: "var(--rs-panel-2)", stroke: "var(--rs-border)" }} />
                 <circle cx={NODE_X[k]} cy="184" r="4.5" style={{ fill: NODE_DOT[k] }} />
+                {Array.from({ length: drops[k] }, (_, j) => {
+                  const delay = -((j * DROP_SECONDS) / drops[k] + STATUS_KEYS.indexOf(k) * 0.37);
+                  const timing = { animationDuration: `${DROP_SECONDS}s`, animationDelay: `${delay}s` };
+                  return (
+                    <g key={j}>
+                      <line className={styles.drop} x1={NODE_X[k]} y1="66" x2={NODE_X[k]} y2="172" pathLength={100} strokeWidth="5" filter="url(#dashboard-glow)" style={{ ...timing, stroke: NODE_DOT[k] }} />
+                      <circle className={styles.ripple} cx={NODE_X[k]} cy="184" r="13" style={{ ...timing, stroke: NODE_DOT[k] }} />
+                    </g>
+                  );
+                })}
               </g>
             ))}
             <rect x="66" y="109" width="108" height="22" rx="11" style={{ fill: "var(--rs-inset)", stroke: "var(--rs-border)" }} />
