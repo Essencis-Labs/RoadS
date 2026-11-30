@@ -209,8 +209,9 @@ export function UsageWeek({ week }: { week: UsageWeekModel }) {
       )}
 
       {(view.heat.length > 0 || view.hours) && (
-        <div className={`grid grid-cols-1 items-start gap-4 ${view.hours ? "xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]" : "max-w-[40rem]"}`}>
+        <div className={`grid grid-cols-1 items-start gap-4 ${view.hours ? "" : "max-w-[40rem]"}`}>
           {view.heat.length > 0 && <Heatmap rows={view.heat} />}
+          {/* The per-day table has a column per computer: it gets the whole width, under the heatmap, never a scroll. */}
           {view.hours && <HoursPerDay table={view.hours} />}
         </div>
       )}
