@@ -51,7 +51,7 @@ function Tiles({ tiles }: { tiles: Tile[] }) {
   );
 }
 
-function FrontCard({ card, index }: { card: Card; index: number }) {
+export function FrontCard({ card, index }: { card: Card; index: number }) {
   const tone = FRONT_TONES[index % FRONT_TONES.length];
   return (
     <div className="rs-panel flex flex-col gap-4">
@@ -118,7 +118,7 @@ function Heatmap({ rows }: { rows: HeatRow[] }) {
   );
 }
 
-function HoursPerDay({ table }: { table: HoursTable }) {
+export function HoursPerDay({ table }: { table: HoursTable }) {
   const th = "border-b border-rs-border px-3 py-3 align-bottom font-mono text-[10.5px] font-semibold tracking-[0.12em] whitespace-nowrap text-rs-text-faint uppercase";
   const td = "border-b border-rs-line-soft px-3 py-2.5 text-[13px] text-rs-text";
   const foot = `${td} border-b-0 bg-rs-hover font-extrabold`;

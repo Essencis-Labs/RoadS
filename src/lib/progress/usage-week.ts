@@ -198,3 +198,13 @@ export async function loadUsageWeek(ports: UsageWeekPorts, requested: string | s
   const row = await ports.readSent(nav.selectedId);
   return row ? { ...nav, view: usageWeekView(row), weekStart: weekOfPeriod(row) } : null;
 }
+
+/** A card with no money: every "USD …" amount leaves its value, and a row left with nothing to say goes (the week's
+ *  presentation shows a platform as the computers are shown, by work done, never by what it cost). */
+export function withoutMoney(card: Card): Card {
+  const rows = card.rows
+    .map((r) => ({ label: r.label, value: r.value.replace(/USD\s?[\d.,]+\s*(·\s*)?/g, "").replace(/^·\s*|\s*·$/g, "").trim() }))
+    .filter((r) => r.value !== "" && r.value !== "sem teto");
+  return { ...card, rows };
+}
+

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MachineFront, ProgressContent, UsageModel } from "../progress-report.ts";
-import { heatLevels, loadUsageWeek, usageWeekView, weekNav, type UsageWeekPorts, type UsageWeekRow } from "./usage-week.ts";
+import { heatLevels, loadUsageWeek, usageWeekView, weekNav, withoutMoney, type UsageWeekPorts, type UsageWeekRow } from "./usage-week.ts";
 
 const zeros = (): number[] => Array(24).fill(0);
 const hourly = (cells: Record<number, number>): number[] => zeros().map((_, h) => cells[h] ?? 0);
@@ -248,4 +248,19 @@ test("loading: the week carries the Monday of the report's week, the address of 
   const week = await loadUsageWeek(ports(), "b");
   // The period ends (exclusive) on Saturday 28/11 00:00 in São Paulo: its last day is Friday 27/11, week of Monday 23/11.
   assert.equal(week?.weekStart, "2026-11-23");
+});
+
+test("a platform's card without money: the USD amounts leave, the rest of each row stays, an empty row goes", () => {
+  const card = withoutMoney({
+    title: "Plataforma",
+    rows: [
+      { label: "Gasto no mês", value: "USD 1.124,63 · sem teto" },
+      { label: "Últimos 14 dias", value: "USD 945,36 · 6.257 requisições" },
+      { label: "Tokens (14 dias)", value: "710,6M" },
+    ],
+  });
+  assert.deepEqual(card.rows, [
+    { label: "Últimos 14 dias", value: "6.257 requisições" },
+    { label: "Tokens (14 dias)", value: "710,6M" },
+  ]);
 });

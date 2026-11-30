@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { EntryStatus, ProgressContent, ProgressEntry } from "@/lib/progress-report";
+import type { Card, HoursTable } from "@/lib/progress/usage-week";
+import { FrontCard, HoursPerDay } from "@/components/UsageWeek";
 import { amountLabel, openTitles, partsLabel, sprintChips } from "@/lib/progress/report-view";
 import { placeShots, visibleOf } from "@/lib/progress/shot-place";
 import { barShare, stepNumber, STATUS_TONE, weekSections, type Tone } from "@/lib/progress/week-slides";
@@ -96,6 +98,7 @@ export function WeekPresentation({
   beforeUrls,
   visual,
   periodLabel,
+  fronts = null,
 }: {
   produto: string;
   content: ProgressContent;
@@ -103,6 +106,8 @@ export function WeekPresentation({
   beforeUrls: (string | undefined)[];
   visual: { url: string; title: string; alt: string };
   periodLabel: string;
+  /** Each front's card and the per-day table, as the Dashboard's Uso de IA tab draws them; null with no fronts. */
+  fronts?: { cards: Card[]; hours: HoursTable | null } | null;
 }) {
   const [zoom, setZoom] = useState<Zoom>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -325,6 +330,14 @@ export function WeekPresentation({
             {/* eslint-disable-next-line @next/next/no-img-element -- drawn on demand by the week's own route */}
             <img src={visual.url} alt={visual.alt} className="block h-auto w-full rounded-2xl" />
           </div>
+          {fronts && fronts.cards.length > 0 && (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-4">
+              {fronts.cards.map((c, i) => (
+                <FrontCard key={c.title} card={c} index={i} />
+              ))}
+            </div>
+          )}
+          {fronts?.hours && <HoursPerDay table={fronts.hours} />}
           <dl className="grid grid-cols-3 gap-3 sm:gap-5">
             {[
               // With fronts, the numbers are the computers' sums, the same the picture above shows.
