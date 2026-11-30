@@ -285,3 +285,11 @@ test("what is left of the sprint is the latest report's picture, never a sum; re
   assert.equal(combineWeek([wed, report("sexta")]).content.sprint, undefined); // the latest has no block: the week has none
   assert.equal("sprint" in combineWeek([report("quarta"), report("sexta")]).content, false);
 });
+
+test("a week of one report keeps that report's fronts; two reports, measured over different windows, carry none", () => {
+  const fronts = { machines: [], platforms: [{ name: "Plataforma", readAt: "2026-01-09", items: [] }] } as unknown as NonNullable<ProgressContent["usage"]["fronts"]>;
+  const one = report("sexta");
+  one.content = { ...one.content, usage: { ...one.content.usage, fronts } };
+  assert.deepEqual(combineWeek([one]).content.usage.fronts, fronts);
+  assert.equal(combineWeek([one, report("quarta")]).content.usage.fronts, undefined);
+});

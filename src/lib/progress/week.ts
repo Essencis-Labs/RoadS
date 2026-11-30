@@ -131,6 +131,9 @@ function weekUsage(reports: ProgressContent[], window: ProgressContent["window"]
     peakHour: busiest > 0 ? hourly.indexOf(busiest) : null,
     days,
     ...(reports.some((r) => r.usage.notes?.length) ? { notes: reports.flatMap((r) => r.usage.notes ?? []) } : {}),
+    // The fronts (computers and platforms) are measured over one report's window: a week of a single report keeps
+    // them as they are; reports with different windows are not added up here.
+    ...(reports.length === 1 && latest.fronts ? { fronts: latest.fronts } : {}),
   };
 }
 
