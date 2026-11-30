@@ -81,7 +81,7 @@ const withFronts = () =>
     usage({
       fronts: {
         machines: [machineA, machineB],
-        platforms: [{ name: "Gama", readAt: "2026-11-28", tile: { value: "x", caption: "y" }, items: [{ label: "Gasto", value: "USD 10,00 · sem teto" }] }],
+        platforms: [{ name: "Gama", readAt: "2026-11-28", tile: { value: "x", caption: "y" }, items: [{ label: "Gasto", value: "USD 10,00 · sem teto" }, { label: "Últimos dias", value: "USD 5,00 · 300 requisições" }] }],
       },
     })
   );
@@ -121,10 +121,10 @@ test("one card per machine with its seven rows, models by share of requests", ()
   ]);
 });
 
-test("a platform's card is its name, the day it was read and its items as stored", () => {
+test("a platform's card is its name, the day it was read and its items, with no money", () => {
   const v = usageWeekView(withFronts());
   assert.equal(v.cards[2].title, "Gama · lido em 28/11");
-  assert.deepEqual(v.cards[2].rows, [{ label: "Gasto", value: "USD 10,00 · sem teto" }]);
+  assert.deepEqual(v.cards[2].rows, [{ label: "Últimos dias", value: "300 requisições" }]);
 });
 
 test("the heatmap has one row per day of any machine, each hour the sum of the machines", () => {

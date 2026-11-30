@@ -161,7 +161,8 @@ export function usageWeekView(row: UsageWeekRow): UsageWeekView {
     ],
     cards: [
       ...machines.map((m) => machineCard(m, sum((x) => x.agentMinutes))),
-      ...platforms.map((p): Card => ({ title: platformTitle(p.name, ddmm(p.readAt)), rows: (p.items ?? []).map((it) => ({ label: it.label, value: it.value })) })),
+      // No money anywhere a platform is shown: its card tells the work done, not what it cost.
+      ...platforms.map((p): Card => withoutMoney({ title: platformTitle(p.name, ddmm(p.readAt)), rows: (p.items ?? []).map((it) => ({ label: it.label, value: it.value })) })),
     ],
     heat: withLevels(heat),
     hours: machines.length > 0 ? hoursTable(machines, dates) : null,
