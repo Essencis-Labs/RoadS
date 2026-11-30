@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { AUTH_CARD, AUTH_ERROR, AUTH_FIELD, AUTH_INPUT, AUTH_LABEL, AUTH_SUBMIT, AUTH_TITLE, AuthShell } from "@/components/AuthCard";
 import { BrandMark } from "@/components/BrandMark";
-import { Orb } from "@/components/Orb";
 import { useRouter } from "next/navigation";
 import { touchActivity } from "@/lib/idle-storage";
 import { createClient } from "@/lib/supabase/client";
@@ -46,10 +45,7 @@ export default function LoginPage() {
   return (
     <AuthShell>
       <div className={AUTH_CARD}>
-        <div className="flex items-center justify-between gap-3">
-          <BrandMark />
-          <Orb level={60} tone="violet" size="xs" />
-        </div>
+        <BrandMark />
 
         <div>
           <p className="rs-eyebrow">
