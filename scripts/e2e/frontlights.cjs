@@ -72,6 +72,7 @@ async function callAction(context, id, args) {
   const t0 = new Date().toISOString();
   let browser = null;
   let fixtures = false;
+  const expiryRows = []; // made before t0, so the cleanup by date would miss them
   try {
     await L.cleanupCalls(); // leftovers of a run that died halfway
     expect("the shared secret is in .env.local", Boolean(SECRET));
@@ -294,14 +295,37 @@ async function callAction(context, id, args) {
     const old = await svc.from("frontlights_calls").insert({ method: "GET", route: "/zz-old", status: 200, user_agent: `${L.E2E_UA}/old`, duration_ms: 1, created_at: new Date(Date.now() - 200 * day).toISOString() });
     const recent = await svc.from("frontlights_calls").insert({ method: "GET", route: "/zz-recent", status: 200, user_agent: `${L.E2E_UA}/recent`, duration_ms: 1, created_at: new Date(Date.now() - 10 * day).toISOString() });
     expect("the sweep's two fixtures are in the log", !old.error && !recent.error, old.error?.message ?? recent.error?.message ?? "");
+    // Two unacked changes of the test item, made before this run: one 8 days ago, one 2 days ago. Only the first is
+    // past the week a change waits for its ack (nobody acks any more), and neither may be deleted: the sprint sync
+    // reads the item's last move from them, acked or not.
+    const queued = async (daysAgo) =>
+      (await svc.from("roadmap_sync_queue").insert({ item_id: L.ids.smItem, action: "move_lane", payload: { lane_id: to, from_lane_id: from, title: "[TESTE] expiry" }, created_at: new Date(Date.now() - daysAgo * day).toISOString() }).select("id, created_at").single()).data;
+    const stale = await queued(8);
+    const fresh = await queued(2);
+    if (stale) expiryRows.push(stale.id);
+    if (fresh) expiryRows.push(fresh.id);
+    expect("the expiry's two fixtures are in the queue, unacked", Boolean(stale && fresh));
     const cron = await fetch(`${BASE}/api/cron/sync-board`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
     expect("the daily run answers (with an empty GITHUB_TOKEN the sync itself reports it is not configured)", cron.status === 200, `${cron.status}`);
     const left = (await svc.from("frontlights_calls").select("route").in("user_agent", [`${L.E2E_UA}/old`, `${L.E2E_UA}/recent`])).data ?? [];
     expect("the sweep drops the call older than 90 days and keeps the one of ten days ago", left.length === 1 && left[0].route === "/zz-recent", JSON.stringify(left));
+
+    const after = new Map(((await svc.from("roadmap_sync_queue").select("id, created_at, acked_at").in("id", expiryRows)).data ?? []).map((r) => [r.id, r]));
+    const staleNow = stale && after.get(stale.id);
+    const freshNow = fresh && after.get(fresh.id);
+    expect("the daily run closes the change that waited more than 7 days for an ack, and keeps the row", Boolean(staleNow?.acked_at) && new Date(staleNow.created_at).getTime() === new Date(stale.created_at).getTime(), JSON.stringify(staleNow ?? null));
+    expect("the daily run leaves the change of 2 days ago pending", Boolean(freshNow) && freshNow.acked_at === null, JSON.stringify(freshNow ?? null));
+    const waitingNow = await call("GET", `/pending-changes?since=${encodeURIComponent(new Date(Date.now() - 9 * day).toISOString())}`);
+    const pendingIds = new Set((waitingNow.json?.changes ?? []).map((c) => c.id));
+    expect("pending-changes no longer lists the closed change, and still lists the fresh one", waitingNow.status === 200 && stale && fresh && !pendingIds.has(stale.id) && pendingIds.has(fresh.id), `${waitingNow.status} ${pendingIds.size}`);
+    // What movedAt in board-sync.ts asks (no acked filter): the closed row is still the item's move of 8 days ago.
+    const { data: lastMove } = await svc.from("roadmap_sync_queue").select("id, created_at").eq("item_id", L.ids.smItem).in("action", ["add", "move_lane"]).lte("created_at", new Date(Date.now() - 7 * day).toISOString()).order("created_at", { ascending: false }).limit(1);
+    expect("the sprint sync still sees the closed change as the item's move (movedAt reads acked rows too)", Boolean(stale) && lastMove?.[0]?.id === stale.id, JSON.stringify(lastMove ?? null));
   } catch (e) {
     expect("run completed without an exception", false, L.scrub(e && e.message ? e.message : e).slice(0, 300));
   } finally {
     if (browser) await browser.close().catch(() => {});
+    if (expiryRows.length) await svc.from("roadmap_sync_queue").delete().in("id", expiryRows);
     // The test item, the fixture lanes, the two test weeks (deleted only if empty) and this run's queue rows.
     if (fixtures) await L.cleanup(t0);
     else await L.cleanupCalls();

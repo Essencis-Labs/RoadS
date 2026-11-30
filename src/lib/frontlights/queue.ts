@@ -94,3 +94,20 @@ export async function ackUpTo(store: Pick<QueueStore, "ackThrough">, body: unkno
 
   return { status: 200, body: { acked: await store.ackThrough(asOf, now.toISOString()) } };
 }
+
+/** How long a change waits for Frontlights' ack before RoadS closes it itself (the daily run, /api/cron/sync-board). */
+export const QUEUE_ACK_AFTER_DAYS = 7;
+
+export function expiryCutoff(now: Date): string {
+  return new Date(now.getTime() - QUEUE_ACK_AFTER_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * Closes, as acked now, every change still pending that was made QUEUE_ACK_AFTER_DAYS ago or before; says how many.
+ * Frontlights stopped reading the queue (it retired the roadmap sync), so without this every row would stay pending
+ * forever, and an unacked change also keeps a deleted week in roadmap-state. The rows are only closed, never
+ * deleted: the sprint sync reads when each item last moved from them (movedAt in board-sync.ts), acked or not.
+ */
+export async function ackExpired(store: Pick<QueueStore, "ackThrough">, now: Date): Promise<number> {
+  return store.ackThrough(expiryCutoff(now), now.toISOString());
+}

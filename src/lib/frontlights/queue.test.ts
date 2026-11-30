@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ackUpTo, pendingChanges } from "./queue.ts";
+import { QUEUE_ACK_AFTER_DAYS, ackUpTo, ackExpired, expiryCutoff, pendingChanges } from "./queue.ts";
 import type { QueueRow, QueueStore } from "./queue.ts";
 
 // Everything below is made-up data: invented titles and ids.
@@ -176,4 +176,32 @@ test("a store that fails is not hidden: the error reaches the door, which answer
   };
   await assert.rejects(() => pendingChanges(port, null), /db down/);
   await assert.rejects(() => ackUpTo(port, { asOf: "2026-03-03T10:00:00.000Z" }, new Date()), /db down/);
+});
+
+/* ---------- a change nobody acks is closed by RoadS after 7 days ---------- */
+// Frontlights stopped reading the queue, so without this every new row would stay pending forever. The rows are
+// only closed, never deleted: the sprint sync reads when each item last moved from them (movedAt in board-sync.ts).
+
+test("a change waits 7 days for its ack", () => {
+  assert.equal(QUEUE_ACK_AFTER_DAYS, 7);
+  assert.equal(expiryCutoff(new Date("2026-03-10T11:00:00.000Z")), "2026-03-03T11:00:00.000Z");
+});
+
+test("the daily run closes, as acked now, every change still pending that was made 7 days ago or before; and says how many", async () => {
+  const { port, calls } = store([], 4);
+  assert.equal(await ackExpired(port, new Date("2026-03-10T11:00:00.000Z")), 4);
+  assert.deepEqual(calls.acked, [["2026-03-03T11:00:00.000Z", "2026-03-10T11:00:00.000Z"]]);
+  assert.deepEqual(calls.listed, []);
+});
+
+test("a store that fails on the daily close raises, so the caller can log it", async () => {
+  const port: QueueStore = {
+    async listPending() {
+      return [];
+    },
+    async ackThrough() {
+      throw new Error("db down");
+    },
+  };
+  await assert.rejects(() => ackExpired(port, new Date("2026-03-10T11:00:00.000Z")), /db down/);
 });

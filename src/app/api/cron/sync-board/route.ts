@@ -1,6 +1,8 @@
 import { syncBoard } from "@/lib/board-sync";
 import { pruneCalls } from "@/lib/frontlights/calls";
 import { supabaseCallStore } from "@/lib/frontlights/calls-store";
+import { ackExpired } from "@/lib/frontlights/queue";
+import { supabaseQueueStore } from "@/lib/frontlights/queue-store";
 import { bearerMatches } from "@/lib/secret";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
@@ -24,6 +26,14 @@ export async function GET(request: Request) {
     await pruneCalls(supabaseCallStore(createAdminClient()), new Date());
   } catch (error) {
     console.error("frontlights call log prune failed", error);
+  }
+
+  // And it closes the roadmap changes that waited a week for an ack nobody sends any more (queue.ts, ackExpired).
+  // The rows stay; a failure is logged and never changes what the sync answers.
+  try {
+    await ackExpired(supabaseQueueStore(createAdminClient()), new Date());
+  } catch (error) {
+    console.error("roadmap queue expiry failed", error);
   }
 
   return NextResponse.json(result);
