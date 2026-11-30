@@ -220,9 +220,16 @@ async function callAction(context, id, args) {
     await L.ensureFixtures();
     fixtures = true;
     const W = await L.weeks();
-    const from = L.weekId(W.trailing);
-    const to = L.weekId(L.addDays(W.trailing, 7));
-    const endWeek = L.weekId(L.addDays(W.trailing, 14));
+    // Real changes still waiting for their ack may name the trailing week too (people moved items there and back), and
+    // they would keep it in roadmap-state after this test's own ack. So the two weeks are the first pair, from the
+    // trailing one on, that no unacked change names.
+    const { data: waiting } = await svc.from("roadmap_sync_queue").select("action, payload").is("acked_at", null).in("action", ["add", "remove", "move_lane"]);
+    const named = new Set((waiting ?? []).flatMap((r) => [r.payload?.lane_id, r.action === "move_lane" ? r.payload?.from_lane_id : null]).filter(Boolean));
+    let start = W.trailing;
+    while (named.has(L.weekId(start)) || named.has(L.weekId(L.addDays(start, 7)))) start = L.addDays(start, 7);
+    const from = L.weekId(start);
+    const to = L.weekId(L.addDays(start, 7));
+    const endWeek = L.weekId(L.addDays(start, 14));
     L.createdWeeks.add(from);
     L.createdWeeks.add(to);
     const laneExists = async (id) => ((await svc.from("lanes").select("id").eq("id", id)).data ?? []).length === 1;
@@ -241,11 +248,11 @@ async function callAction(context, id, args) {
     const emptied = await call("GET", "/roadmap-state");
     const weeksNow = emptied.json?.sprints ?? [];
     const emptiedWeek = weeksNow.find((sp) => sp.sprintId === from);
-    const end = L.addDays(W.trailing, 4);
-    const title = `Sprint ${W.trailing.slice(5, 7) === end.slice(5, 7) ? W.trailing.slice(8, 10) : `${W.trailing.slice(8, 10)}/${W.trailing.slice(5, 7)}`}–${end.slice(8, 10)}/${end.slice(5, 7)}`;
+    const end = L.addDays(start, 4);
+    const title = `Sprint ${start.slice(5, 7) === end.slice(5, 7) ? start.slice(8, 10) : `${start.slice(8, 10)}/${start.slice(5, 7)}`}–${end.slice(8, 10)}/${end.slice(5, 7)}`;
     expect(
       "roadmap-state: the deleted week is still there, empty, its laneId and sprintId the id, its dates and title from it",
-      emptied.status === 200 && emptiedWeek?.laneId === from && Array.isArray(emptiedWeek?.items) && emptiedWeek.items.length === 0 && emptiedWeek.startDate === W.trailing && emptiedWeek.endDate === end && emptiedWeek.title === title,
+      emptied.status === 200 && emptiedWeek?.laneId === from && Array.isArray(emptiedWeek?.items) && emptiedWeek.items.length === 0 && emptiedWeek.startDate === start && emptiedWeek.endDate === end && emptiedWeek.title === title,
       JSON.stringify(emptiedWeek ?? null)
     );
     expect(

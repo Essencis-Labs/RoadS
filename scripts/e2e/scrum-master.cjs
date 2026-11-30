@@ -57,6 +57,13 @@ async function seedBoard() {
   return { ids, unseed: async () => write(without(await read())) };
 }
 
+// The move_lane rows of an item, by id. A queued change is told apart from the earlier ones by its id, never by the
+// time: created_at is the database clock, and this machine's clock may run ahead of it by a second or more.
+const moveIds = async (itemId) =>
+  new Set(((await svc.from("roadmap_sync_queue").select("id").eq("item_id", itemId).eq("action", "move_lane")).data ?? []).map((r) => r.id));
+const newMoves = async (itemId, before) =>
+  ((await svc.from("roadmap_sync_queue").select("id, payload").eq("item_id", itemId).eq("action", "move_lane")).data ?? []).filter((r) => !before.has(r.id));
+
 (async () => {
   const t0 = new Date().toISOString();
   await L.ensureFixtures();
@@ -769,6 +776,7 @@ async function seedBoard() {
         await L.fitWholePage(phone.page);
         await phoneCard().scrollIntoViewIfNeeded();
         const since = new Date().toISOString();
+        const queuedBefore = await moveIds(created.id);
         from = await centre(phoneCard());
         const onto = await centre(phone.page.locator('[data-kanban-column="open"] span', { hasText: /^Open$/ }).first());
         await holdTestCard(from);
@@ -776,7 +784,7 @@ async function seedBoard() {
         await sleep(200);
         await touch("touchEnd");
         await sleep(2500);
-        const { data: q } = await svc.from("roadmap_sync_queue").select("payload").eq("item_id", created.id).eq("action", "move_lane").gte("created_at", since);
+        const q = await newMoves(created.id, queuedBefore);
         expect("phone: a card held in its week and dropped on the Kanban's Open is unplanned, into the bug type lane, with one move_lane from the app",
           (await lane(created.id)) === "tipo-bug" && (q ?? []).length === 1 && q[0].payload?.from_lane_id === "zz-test-sprint" && q[0].payload?.lane_id === "tipo-bug" && q[0].payload?.origin === "app",
           JSON.stringify({ lane: await lane(created.id), q: (q ?? []).map((r) => r.payload) }));
@@ -806,6 +814,7 @@ async function seedBoard() {
         await phone.page.evaluate((y) => window.scrollTo(0, y), Math.max(0, cardTop - 680));
         await sleep(300);
         const since = new Date().toISOString();
+        const queuedBefore = await moveIds(created.id);
         const order0 = await weekOrder();
         const targetId = order0[0].id;
         from = await centre(openOne());
@@ -841,7 +850,7 @@ async function seedBoard() {
         const order1 = await weekOrder();
         expect("phone (plan from Open): dropped there, the item is saved in the test week, right before that card, the week numbered 0, 1, 2…",
           (await lane(created.id)) === "zz-test-sprint" && at(order1, created.id) + 1 === at(order1, targetId) && numbered(order1), JSON.stringify({ order0, order1 }));
-        const { data: q } = await svc.from("roadmap_sync_queue").select("payload").eq("item_id", created.id).eq("action", "move_lane").gte("created_at", since);
+        const q = await newMoves(created.id, queuedBefore);
         expect("phone (plan from Open): one move_lane is queued, from the bug type lane to the test week",
           (q ?? []).length === 1 && q[0].payload?.from_lane_id === "tipo-bug" && q[0].payload?.lane_id === "zz-test-sprint", JSON.stringify((q ?? []).map((r) => r.payload)));
         const look = await openOne()
@@ -875,6 +884,7 @@ async function seedBoard() {
     {
       const title = "[TESTE] criado e editado pelo SM";
       const since = new Date().toISOString();
+      const queuedBefore = await moveIds(created.id);
       // Its own card in Open, dropped back on Open, is no unplanning: only a card taken out of a week is.
       await mouseDrag(openCard(title), open);
       await sleep(2000);
@@ -884,7 +894,7 @@ async function seedBoard() {
       await mouseDrag(card(title), open);
       await unplanned;
       expect("unplan (drag from the week to the Kanban): the item is saved in the bug type lane, out of the week", (await laneOfItem(created.id)) === "tipo-bug", await laneOfItem(created.id));
-      const { data: q } = await svc.from("roadmap_sync_queue").select("payload").eq("item_id", created.id).eq("action", "move_lane").gte("created_at", since);
+      const q = await newMoves(created.id, queuedBefore);
       const moves = (q ?? []).map((r) => r.payload);
       expect("unplan: one move_lane is queued, from the test week to the bug type lane, from the app",
         moves.length === 1 && moves[0]?.from_lane_id === "zz-test-sprint" && moves[0]?.lane_id === "tipo-bug" && moves[0]?.origin === "app", JSON.stringify(moves));
@@ -917,11 +927,12 @@ async function seedBoard() {
         JSON.stringify({ weekOptions, openOptions }));
 
       const since = new Date().toISOString();
+      const queuedBefore = await moveIds(created.id);
       const saved = moveAnswer(created.id, "kanban");
       await card(title).locator('select[aria-label="Move to"]').selectOption("kanban");
       await saved;
       expect("unplan (Move to → Kanban): the item is saved in the bug type lane, out of the week", (await laneOfItem(created.id)) === "tipo-bug", await laneOfItem(created.id));
-      const { data: q } = await svc.from("roadmap_sync_queue").select("payload").eq("item_id", created.id).eq("action", "move_lane").gte("created_at", since);
+      const q = await newMoves(created.id, queuedBefore);
       const moves = (q ?? []).map((r) => r.payload);
       expect("unplan (Move to): one move_lane is queued, from the test week to the bug type lane, from the app",
         moves.length === 1 && moves[0]?.from_lane_id === "zz-test-sprint" && moves[0]?.lane_id === "tipo-bug" && moves[0]?.origin === "app", JSON.stringify(moves));
