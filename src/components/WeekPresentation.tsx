@@ -327,8 +327,9 @@ export function WeekPresentation({
           </div>
           <dl className="grid grid-cols-3 gap-3 sm:gap-5">
             {[
-              { value: content.usage.totals.sessions, label: WEEK.sessions, tone: "orange" as const },
-              { value: content.usage.totals.messages, label: WEEK.messages, tone: "violet" as const },
+              // With fronts, the numbers are the computers' sums, the same the picture above shows.
+              { value: content.usage.fronts ? content.usage.fronts.machines.reduce((t, m) => t + m.sessions, 0) : content.usage.totals.sessions, label: WEEK.sessions, tone: "orange" as const },
+              { value: content.usage.fronts ? content.usage.fronts.machines.reduce((t, m) => t + m.messages, 0) : content.usage.totals.messages, label: WEEK.messages, tone: "violet" as const },
               { value: done, label: WEEK.delivered, tone: "green" as const },
             ].map((n) => (
               <div key={n.label} className={`${PANEL} flex min-w-0 flex-col items-center px-2 py-6 text-center sm:p-9`}>
