@@ -159,6 +159,12 @@ Fecha toda mudança pendente criada **até** `asOf`, inclusive; nada depois dele
 `asOf` ISO: `400 { "error": "asOf must be an ISO timestamp string" }`. O RoadS só sabe que o ack chegou, não que
 os arquivos foram escritos: **o ack é do plugin, depois de gravar**.
 
+**Uma mudança espera o ack por 7 dias.** Desde 30/11/2026 o cron diário fecha, como ack feito naquela hora, toda
+mudança pendente criada há 7 dias ou mais (`ackExpired` em `src/lib/frontlights/queue.ts`): o plugin deixou de ler
+a fila em 19/10/2026, e sem isso cada mudança nova ficaria pendente para sempre. Uma mudança fechada assim some de
+`GET /pending-changes` como uma que teve ack. As linhas ficam no banco (nada é apagado): a sincronização do sprint
+lê delas quando cada item foi movido por último, com ack ou sem.
+
 ### `POST /sync-board`
 
 Roda a mesma sincronização do botão Sincronizar e do cron diário (statuses do Project, o sprint atual do Roadmap
@@ -428,7 +434,7 @@ repositório, `roads-script/push` e `roads-script/attach`.
 | Rota | Regra (testada sem servidor) | Porta de entrada |
 | --- | --- | --- |
 | `roadmap-state` | `src/lib/frontlights/state.ts`, `src/lib/roadmap-state.ts`, `src/lib/sprint-week.ts` (a semana: id, título, ordem e semana atual) | `src/app/api/frontlights/roadmap-state/route.ts` |
-| `pending-changes`, `ack` | `src/lib/frontlights/queue.ts` | `…/pending-changes/route.ts`, `…/ack/route.ts` |
+| `pending-changes`, `ack`, o fechamento depois de 7 dias | `src/lib/frontlights/queue.ts` | `…/pending-changes/route.ts`, `…/ack/route.ts`, `src/app/api/cron/sync-board/route.ts` |
 | `sync-board` | `src/lib/frontlights/sync.ts`, `src/lib/sync-summary.ts` | `…/sync-board/route.ts` |
 | sprint atual e Project em acordo (`roadmap.sprint`, `origin` do `move_lane`) | `src/lib/sprint-status-sync.ts` (a regra, testada sem servidor), `src/lib/sprint-week.ts` (qual é a semana atual), `src/lib/board-sync.ts` (as portas reais), `src/lib/board.ts` (a leitura dos cartões) | o mesmo `sync-board`, o botão Sincronizar e o cron diário |
 | rotas do resumo | `src/lib/progress/ingest.ts`, `draft.ts`, `shot-upload.ts`, `attach.ts` | `…/progress-report/**/route.ts` |
@@ -536,3 +542,7 @@ repositório, `roads-script/push` e `roads-script/attach`.
   publicado, porque desde 21/10/2026 (issue 65 do plugin) o Frontlights não lê `roadmap-state`. A `schemaVersion`
   segue 1 porque nenhum consumidor lê a rota e subir a versão recusaria os pedidos de `ack` e de `progress-report`,
   que não mudam.
+- **2026-11-30 (sentido de `pending-changes`, sem consumidor; `schemaVersion` segue 1):** uma mudança que espera
+  o ack por 7 dias é fechada pelo cron diário do RoadS e deixa de vir em `GET /pending-changes`. Nenhum campo nem
+  rota mudou, e `ack` segue igual. O plugin não lê a fila desde 19/10/2026, quando aposentou a sincronização do
+  roadmap; se voltar a lê-la, precisa buscar e dar ack dentro de 7 dias.
