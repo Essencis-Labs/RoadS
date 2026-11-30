@@ -72,10 +72,9 @@ O Roadmap como está agora, só leitura: não consome nada e nunca dá ack. É o
   "schemaVersion": 1,
   "asOf": "2026-03-05T12:00:00.000Z",
   "snapshotSyncedAt": "2026-03-05T11:00:00.000Z",
-  "maxSprintItems": 4,
   "timezone": "America/Sao_Paulo",
   "sprints": [
-    { "sprintId": "sprint-02-03-2026", "laneId": "sprint-02-03-2026", "title": "Sprint 02–06/03", "startDate": "2026-03-02", "endDate": "2026-03-06", "items": [ /* item + overLimit */ ] }
+    { "sprintId": "sprint-02-03-2026", "laneId": "sprint-02-03-2026", "title": "Sprint 02–06/03", "startDate": "2026-03-02", "endDate": "2026-03-06", "items": [ /* item */ ] }
   ],
   "groups": [ { "laneId": "…", "title": "…", "items": [ /* item */ ] } ],
   "removedPending": [ { "changeId": "…", "itemId": null, "title": "…", "laneId": "…" } ]
@@ -84,8 +83,8 @@ O Roadmap como está agora, só leitura: não consome nada e nunca dá ack. É o
 
 - **item:** `id`, `position` (a partir de 1), `title`, `description`, `produto`, `prioridade`, `effort`,
   `githubIssueUrl` (ou `null`), `issueNumber` (ou `null`), `status` (seção 3), `done` (`status === "done"`),
-  `updatedAt`, `pendingChangeIds` (as mudanças ainda sem ack que mexem nele). Um item de sprint traz também
-  `overLimit`: `true` do quinto item em diante (`maxSprintItems` é 4).
+  `updatedAt`, `pendingChangeIds` (as mudanças ainda sem ack que mexem nele). Uma semana não tem limite de itens:
+  um item de sprint tem os mesmos campos de um item de grupo.
 - **Cada sprint é uma semana.** `sprintId` é `sprint-` mais a segunda-feira em `DD-MM-AAAA`
   (`sprint-02-03-2026`) e não muda quando a semana vira. `laneId` é o id da lane, que é o mesmo `sprint-DD-MM-AAAA`
   (enquanto o banco ainda tiver as lanes posicionais de antes da migração 0031, `laneId` é o id dela, `atual`,
@@ -531,3 +530,9 @@ repositório, `roads-script/push` e `roads-script/attach`.
 - **2026-10-22 (aditivo, acordado em smendesj/frontlights#74):** o print antes. `before` opcional num item de
   `captions.json`, `shots[i].before` no rascunho e no `POST /progress-report/<id>/shots` (só para print novo), e o
   link `shot-<n>-before.<ext>`. O par conta uma vez nos 40. Nenhum campo saiu e a `schemaVersion` segue 1.
+- **2026-11-30 (quebra sem consumidor, `schemaVersion` segue 1; issue Essencis-Labs/frontlights#112):** o limite de 4
+  itens por semana acabou, e `roadmap-state` perde `maxSprintItems` e o `overLimit` dos itens de sprint. Pela seção 2
+  isto é uma quebra: a issue foi aberta no repositório do plugin antes da publicação, e o plugin que a entende já está
+  publicado, porque desde 21/10/2026 (issue 65 do plugin) o Frontlights não lê `roadmap-state`. A `schemaVersion`
+  segue 1 porque nenhum consumidor lê a rota e subir a versão recusaria os pedidos de `ack` e de `progress-report`,
+  que não mudam.

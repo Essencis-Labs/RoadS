@@ -16,11 +16,6 @@ import { statusByUrl, type StatusKey } from "./board.ts";
 import { currentMonday, isTestLane, sprintIdFor, sprintLanesByDate, todayInSaoPaulo, weekTitle } from "./sprint-week.ts";
 import { weekOfId } from "./week-plan.ts";
 
-// The app has no per-sprint item limit any more. schemaVersion 1 of the Frontlights contract still carries
-// `maxSprintItems` and each sprint item's `overLimit`, which the plugin reads; dropping or changing them is a break
-// (docs/frontlights-contract.md, section 2) that waits for its issue in the plugin's repository. Only this answer uses it.
-const MAX_ITEMS_PER_SPRINT = 4;
-
 type SnapshotColumn = { key: string; items: { url: string }[] };
 
 export type LaneRow = { id: string; title: string; kind: string; start_date: string | null; end_date: string | null; sort_order: number };
@@ -55,14 +50,12 @@ export type StateItem = {
   updatedAt: string;
   pendingChangeIds: string[];
 };
-export type StateSprintItem = StateItem & { overLimit: boolean };
 export type RoadmapState = {
   schemaVersion: 1;
   asOf: string;
   snapshotSyncedAt: string | null;
-  maxSprintItems: number;
   timezone: "America/Sao_Paulo";
-  sprints: { sprintId: string; laneId: string; title: string; startDate: string; endDate: string; items: StateSprintItem[] }[];
+  sprints: { sprintId: string; laneId: string; title: string; startDate: string; endDate: string; items: StateItem[] }[];
   groups: { laneId: string; title: string; items: StateItem[] }[];
   removedPending: { changeId: string; itemId: null; title: string; laneId: string | null }[];
 };
@@ -155,7 +148,7 @@ export function buildRoadmapState(input: {
       title: weekTitle(lane.start_date, lane.end_date),
       startDate: lane.start_date,
       endDate: lane.end_date,
-      items: items.map((it, i) => ({ ...it, overLimit: i >= MAX_ITEMS_PER_SPRINT })),
+      items,
     });
   }
 
@@ -197,7 +190,6 @@ export function buildRoadmapState(input: {
     schemaVersion: 1,
     asOf: input.now.toISOString(),
     snapshotSyncedAt: input.snapshotSyncedAt,
-    maxSprintItems: MAX_ITEMS_PER_SPRINT,
     timezone: "America/Sao_Paulo",
     sprints,
     groups,

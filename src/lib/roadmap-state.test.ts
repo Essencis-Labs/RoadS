@@ -36,8 +36,8 @@ test("the answer carries the contract's header", () => {
   assert.equal(state.schemaVersion, 1);
   assert.equal(state.asOf, "2026-01-06T12:00:00.000Z");
   assert.equal(state.snapshotSyncedAt, "2026-01-01T11:55:00Z");
-  assert.equal(state.maxSprintItems, 4);
   assert.equal(state.timezone, "America/Sao_Paulo");
+  assert.ok(!("maxSprintItems" in state));
 });
 
 test("a sprint is a week: its id is sprint- and its Monday as DD-MM-AAAA, and laneId is the lane's own id", () => {
@@ -113,15 +113,15 @@ test("items come in the lane's order, with positions counted from 1 whatever the
   assert.deepEqual(state.sprints[0].items.map((i) => [i.id, i.position]), [["a", 1], ["b", 2], ["c", 3]]);
 });
 
-test("only the fifth item of a sprint onward is overLimit, and only sprints carry the flag", () => {
+test("a week has no item limit: a sprint item carries no overLimit, however many the week holds", () => {
   const items = ["1", "2", "3", "4", "5", "6"].map((id, i) => item(id, "atual", i));
   const state = base({
     lanes: [lane("atual", "sprint", 1, "2026-01-05", "2026-01-09"), lane("g1", "group", 2)],
     items: [...items, ...items.map((it) => ({ ...it, id: `g${it.id}`, lane_id: "g1" }))],
   });
-  assert.deepEqual(state.sprints[0].items.map((i) => i.overLimit), [false, false, false, false, true, true]);
+  assert.equal(state.sprints[0].items.length, 6);
+  assert.ok(state.sprints[0].items.every((i) => !("overLimit" in i)));
   assert.equal(state.groups[0].items.length, 6);
-  assert.ok(state.groups[0].items.every((i) => !("overLimit" in i)));
 });
 
 test("done and status come from the Project #7 snapshot, matched by issue URL", () => {
