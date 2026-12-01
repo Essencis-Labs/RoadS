@@ -5,6 +5,7 @@ import { decryptSecret, encryptSecret, vaultKey } from "@/lib/controls/vault";
 import {
   isBillingCycle,
   isSubStatus,
+  listOrder,
   type Subscription,
   type SubscriptionInput,
 } from "@/lib/controls/subscription";
@@ -39,10 +40,11 @@ type Row = {
   status: string;
   notes: string | null;
   payment_card_id: string | null;
+  sort_order: number | null;
 };
 
 const COLUMNS =
-  "id, name, category, access_url, login_identifier, login_email, secret_password, amount, currency, billing_cycle, billing_day, next_charge_date, status, notes, payment_card_id";
+  "id, name, category, access_url, login_identifier, login_email, secret_password, amount, currency, billing_cycle, billing_day, next_charge_date, status, notes, payment_card_id, sort_order";
 
 // Maps a row to the shape the screen sees. The ciphertext never leaves this function: it becomes the
 // `hasSecret` flag and is dropped, so the listing can't ship a password (even sealed) to the browser.
@@ -63,6 +65,7 @@ function toSubscription(row: Row): Subscription {
     status: isSubStatus(row.status) ? row.status : "active",
     notes: row.notes,
     paymentCardId: row.payment_card_id,
+    sortOrder: row.sort_order ?? null,
   };
 }
 
@@ -122,11 +125,9 @@ export async function listSubscriptions(): Promise<{ subscriptions: Subscription
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("subscriptions")
-    .select(COLUMNS)
-    .order("status", { ascending: true })
-    .order("name", { ascending: true });
+    .select(COLUMNS);
   if (error) throw error;
-  return { subscriptions: (data as Row[]).map(toSubscription), vaultReady: vaultKey() !== null };
+  return { subscriptions: listOrder((data as Row[]).map(toSubscription)), vaultReady: vaultKey() !== null };
 }
 
 export async function createSubscription(

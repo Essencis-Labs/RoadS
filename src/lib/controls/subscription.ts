@@ -27,6 +27,8 @@ export type Subscription = {
   notes: string | null;
   /** The payment card it is charged to, or null when not set. */
   paymentCardId: string | null;
+  /** Its place in the list, as in the team's ControlS spreadsheet; null for a row not placed yet. */
+  sortOrder: number | null;
 };
 
 /** What a create/edit form sends. The secret is handled apart: undefined keeps it, null clears it, a string sets it. */
@@ -244,6 +246,18 @@ export function upcomingRenewals(subs: Subscription[], today: Date, windowDays =
     }
   }
   return out.sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name));
+}
+
+// ---- The list's own order ----------------------------------------------------------------------------
+
+/** The list as it opens: in the spreadsheet's order (`sortOrder`), then the rows not placed yet, by name. */
+export function listOrder(subs: Subscription[]): Subscription[] {
+  return [...subs].sort((a, b) => {
+    if (a.sortOrder != null && b.sortOrder != null && a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    if (a.sortOrder != null && b.sortOrder == null) return -1;
+    if (a.sortOrder == null && b.sortOrder != null) return 1;
+    return collator.compare(a.name, b.name);
+  });
 }
 
 // ---- Sorting the list ----------------------------------------------------------------------------------

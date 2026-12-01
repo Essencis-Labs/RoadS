@@ -8,6 +8,7 @@ import {
   byService,
   formatMoney,
   isLast4,
+  listOrder,
   monthlyEquivalent,
   nextCharge,
   sortSubscriptions,
@@ -26,6 +27,7 @@ function sub(partial: Partial<Subscription>): Subscription {
     loginIdentifier: partial.loginIdentifier ?? null,
     loginEmail: partial.loginEmail ?? null,
     hasSecret: partial.hasSecret ?? false,
+    sortOrder: partial.sortOrder ?? null,
     amount: partial.amount ?? null,
     currency: partial.currency ?? "BRL",
     billingCycle: partial.billingCycle ?? "monthly",
@@ -234,4 +236,15 @@ test("sortSubscriptions by card puts rows without a card last both ways", () => 
   ];
   assert.deepEqual(names(sortSubscriptions(subs, "card", "asc", o)), ["A", "B", "Gone", "None"]);
   assert.deepEqual(names(sortSubscriptions(subs, "card", "desc", o)), ["B", "A", "Gone", "None"]);
+});
+
+test("the list keeps the spreadsheet's order; a row with no place yet goes after, by name", () => {
+  const subs = [
+    sub({ name: "Zeta", sortOrder: null }),
+    sub({ name: "Beta", sortOrder: 5 }),
+    sub({ name: "alpha", sortOrder: null }),
+    sub({ name: "Gamma", sortOrder: 3 }),
+  ];
+  assert.deepEqual(listOrder(subs).map((s) => s.name), ["Gamma", "Beta", "alpha", "Zeta"]);
+  assert.deepEqual(subs.map((s) => s.name), ["Zeta", "Beta", "alpha", "Gamma"], "the input is not changed");
 });
