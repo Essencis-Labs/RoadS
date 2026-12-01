@@ -755,6 +755,12 @@ const FRONT = {
 /** The tab label on the left takes about this much of the row; the right label gets the rest. */
 const TAB_LABEL_ROOM = 260;
 
+/** How many "Por frente" tiles share a row: all of them up to three; four go two by two, so none is left alone. */
+export function frontsPerRow(count: number): number {
+  if (count === 4) return 2;
+  return Math.max(1, Math.min(FRONT.perRow, count));
+}
+
 function frontTileNode(tile: VisualFrontTile, width: number, height: number, lines: string[]): VisualNode {
   const box = width - 2 * FRONT.padX - BORDER;
   return h(
@@ -801,8 +807,8 @@ function buildFrontsVisual(
     strip.node,
   ]);
 
-  // --- Por frente: up to three tiles a row, every tile of a row as tall as the one with most lines
-  const perRow = Math.max(1, Math.min(FRONT.perRow, fronts.tiles.length));
+  // --- Por frente: up to three tiles a row (four go two by two), every tile of a row as tall as the one with most lines
+  const perRow = frontsPerRow(fronts.tiles.length);
   const tileW = Math.floor((innerW - (perRow - 1) * L.tileGap) / perRow);
   const lineBox = tileW - 2 * FRONT.padX - BORDER;
   const wrapped = fronts.tiles.map((t) => t.lines.flatMap((line) => wrapText(line, FRONT.small, lineBox)));

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  frontsPerRow,
   VISUAL_FONT_FILES,
   buildVisual,
   compactCount,
@@ -608,4 +609,8 @@ test("with fronts, a real PNG renders as tall as promised, for 1 and 7 days and 
     assert.deepEqual([...png.subarray(0, 8)], PNG_SIGNATURE);
     assert.deepEqual(dimensions(png), visualSize(content));
   }
+});
+
+test("Por frente: up to three tiles a row; four fronts go two by two", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(frontsPerRow), [1, 2, 3, 2, 3, 3]);
 });

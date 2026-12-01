@@ -107,6 +107,8 @@ export function platformCard(title: string, items: { label: string; value: strin
   const machine = find(/([\d.,]+) de [\d.,]+ h no mês/);
   const sessions = find(/(\d+) sessões \+ (\d+) no computador/);
   const models = find(/Modelos: ([^|]+)/);
+  // A page in other words than these (another platform): its own lines follow the common rows, without money.
+  const own = requests || tokens || machine || sessions || models ? [] : ownRows(items);
   return {
     title,
     rows: [
@@ -117,8 +119,17 @@ export function platformCard(title: string, items: { label: string; value: strin
       { label: T.sessionsSubagents, value: sessions ? `${Number(sessions[1]) + Number(sessions[2])} no mês · ${none}` : none },
       { label: T.requests, value: requests ? `${requests[1]} em 14 dias` : none },
       { label: T.models, value: models ? models[1].trim() : none },
+      ...own,
     ],
   };
+}
+
+/** A platform's own lines, as its page said them, less what is only money (a spend, a cost, a price). */
+function ownRows(items: { label: string; value: string }[]): { label: string; value: string }[] {
+  return items
+    .filter((it) => !/gasto|custo|valor|pre[çc]o/i.test(it.label))
+    .map((it) => ({ label: it.label.trim(), value: it.value.replace(/(USD|R\$)\s?[\d.,]+/g, "").replace(/\s{2,}/g, " ").replace(/^[\s·]+|[\s·]+$/g, "").trim() }))
+    .filter((it) => it.label !== "" && it.value !== "");
 }
 
 function hoursTable(machines: MachineFront[], dates: string[]): HoursTable {

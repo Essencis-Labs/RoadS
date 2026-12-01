@@ -137,7 +137,8 @@ test("one card per machine with its seven rows, models by share of requests", ()
 test("a platform's card has the computers' rows, each from its page with its period, never money", () => {
   const v = usageWeekView(withFronts());
   assert.equal(v.cards[2].title, "Gama · lido em 28/11");
-  assert.deepEqual(v.cards[2].rows.map((r) => r.label), v.cards[0].rows.map((r) => r.label));
+  assert.deepEqual(v.cards[2].rows.slice(0, 7).map((r) => r.label), v.cards[0].rows.map((r) => r.label));
+  assert.deepEqual(v.cards[2].rows.slice(7), [{ label: "Últimos dias", value: "300 requisições" }]);
   assert.ok(v.cards[2].rows.every((r) => !r.value.includes("USD")));
   const page = platformCard("P", [
     { label: "Últimos 14 dias", value: "USD 945,36 · 6.257 requisições" },
@@ -253,7 +254,7 @@ test("the week block: every sent report, grouped by the month it starts in, newe
 });
 
 test("the week block's tile says whether the report has fronts or only totals", () => {
-  assert.equal(weekTileNote(true), "3 frentes");
+  assert.equal(weekTileNote(true), "por frente");
   assert.equal(weekTileNote(false), "só totais");
 });
 
@@ -336,4 +337,18 @@ test("a platform's card without money: the USD amounts leave, the rest of each r
     { label: "Últimos 14 dias", value: "6.257 requisições" },
     { label: "Tokens (14 dias)", value: "710,6M" },
   ]);
+});
+
+test("a platform whose page says other things keeps the computers' rows and adds its own, never money", () => {
+  const card = platformCard("R · lido em 04/12", [
+    { label: "Gasto no mês", value: "USD 12,30 de USD 100,00" },
+    { label: "Renova em", value: "26/12/2026" },
+    { label: "Uso", value: "8 agentes · 40 checkpoints" },
+  ]);
+  assert.deepEqual(card.rows.slice(0, 7).map((r) => r.value), Array(7).fill("não disponível na página"));
+  assert.deepEqual(card.rows.slice(7), [
+    { label: "Renova em", value: "26/12/2026" },
+    { label: "Uso", value: "8 agentes · 40 checkpoints" },
+  ]);
+  assert.ok(card.rows.every((r) => !/USD|R\$/.test(r.value)));
 });

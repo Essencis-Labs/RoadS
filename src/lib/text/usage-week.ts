@@ -32,7 +32,7 @@ export const USAGE_WEEK = {
 export const WEEK_BLOCK = {
   toggle: "trocar semana",
   label: "Semanas enviadas",
-  withFronts: "3 frentes",
+  withFronts: "por frente",
   totalsOnly: "só totais",
   months: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
 } as const;
