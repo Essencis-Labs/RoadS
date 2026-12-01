@@ -137,8 +137,7 @@ test("one card per machine with its seven rows, models by share of requests", ()
 test("a platform's card has the computers' rows, each from its page with its period, never money", () => {
   const v = usageWeekView(withFronts());
   assert.equal(v.cards[2].title, "Gama · lido em 28/11");
-  assert.deepEqual(v.cards[2].rows.slice(0, 7).map((r) => r.label), v.cards[0].rows.map((r) => r.label));
-  assert.deepEqual(v.cards[2].rows.slice(7), [{ label: "Últimos dias", value: "300 requisições" }]);
+  assert.deepEqual(v.cards[2].rows.map((r) => r.label), v.cards[0].rows.map((r) => r.label));
   assert.ok(v.cards[2].rows.every((r) => !r.value.includes("USD")));
   const page = platformCard("P", [
     { label: "Últimos 14 dias", value: "USD 945,36 · 6.257 requisições" },
@@ -339,16 +338,17 @@ test("a platform's card without money: the USD amounts leave, the rest of each r
   ]);
 });
 
-test("a platform whose page says other things keeps the computers' rows and adds its own, never money", () => {
+test("a platform in its own words shows only requests and agent hours from its page, never money", () => {
   const card = platformCard("R · lido em 04/12", [
     { label: "Gasto no mês", value: "USD 12,30 de USD 100,00" },
-    { label: "Renova em", value: "26/12/2026" },
-    { label: "Uso", value: "8 agentes · 40 checkpoints" },
+    { label: "Renova em", value: "01/01/2027" },
+    { label: "Requisições", value: "1.234 no mês" },
+    { label: "Horas de agente", value: "52,3 h no mês" },
   ]);
-  assert.deepEqual(card.rows.slice(0, 7).map((r) => r.value), Array(7).fill("não disponível na página"));
-  assert.deepEqual(card.rows.slice(7), [
-    { label: "Renova em", value: "26/12/2026" },
-    { label: "Uso", value: "8 agentes · 40 checkpoints" },
-  ]);
-  assert.ok(card.rows.every((r) => !/USD|R\$/.test(r.value)));
+  const value = (label: string) => card.rows.find((r) => r.label === label)?.value;
+  assert.equal(value("Requisições"), "1.234 no mês");
+  assert.equal(value("Horas de agente"), "52,3 h no mês");
+  assert.equal(value("Mensagens"), "não disponível na página");
+  assert.equal(card.rows.length, 7);
+  assert.ok(card.rows.every((r) => !/USD|R\$|01\/01/.test(r.value)));
 });

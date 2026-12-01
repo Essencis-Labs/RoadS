@@ -107,29 +107,24 @@ export function platformCard(title: string, items: { label: string; value: strin
   const machine = find(/([\d.,]+) de [\d.,]+ h no mês/);
   const sessions = find(/(\d+) sessões \+ (\d+) no computador/);
   const models = find(/Modelos: ([^|]+)/);
-  // A page in other words than these (another platform): its own lines follow the common rows, without money.
-  const own = requests || tokens || machine || sessions || models ? [] : ownRows(items);
+  // A page in other words (another platform): only its requests and agent hours, read from the lines it names so,
+  // never money; everything else it says stays out of the card.
+  const own = (label: string) => items.find((it) => it.label.trim().toLowerCase() === label.toLowerCase())?.value.trim() || null;
+  const noMoney = (v: string | null) => (v && !/(USD|R\$)\s?[\d.,]/.test(v) ? v : null);
+  const ownRequests = noMoney(own(T.requests));
+  const ownHours = noMoney(own(T.agentHours));
   return {
     title,
     rows: [
       { label: T.messages, value: none },
       { label: T.inputTokens, value: tokens ? `${tokens[1].trim()} em 14 dias (entrada e saída juntas)` : none },
       { label: T.outputTokens, value: tokens ? "junto com a entrada" : none },
-      { label: T.agentHours, value: machine ? `${machine[1]} h de máquina no mês` : none },
+      { label: T.agentHours, value: machine ? `${machine[1]} h de máquina no mês` : (ownHours ?? none) },
       { label: T.sessionsSubagents, value: sessions ? `${Number(sessions[1]) + Number(sessions[2])} no mês · ${none}` : none },
-      { label: T.requests, value: requests ? `${requests[1]} em 14 dias` : none },
+      { label: T.requests, value: requests ? `${requests[1]} em 14 dias` : (ownRequests ?? none) },
       { label: T.models, value: models ? models[1].trim() : none },
-      ...own,
     ],
   };
-}
-
-/** A platform's own lines, as its page said them, less what is only money (a spend, a cost, a price). */
-function ownRows(items: { label: string; value: string }[]): { label: string; value: string }[] {
-  return items
-    .filter((it) => !/gasto|custo|valor|pre[çc]o/i.test(it.label))
-    .map((it) => ({ label: it.label.trim(), value: it.value.replace(/(USD|R\$)\s?[\d.,]+/g, "").replace(/\s{2,}/g, " ").replace(/^[\s·]+|[\s·]+$/g, "").trim() }))
-    .filter((it) => it.label !== "" && it.value !== "");
 }
 
 function hoursTable(machines: MachineFront[], dates: string[]): HoursTable {
