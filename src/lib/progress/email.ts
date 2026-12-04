@@ -67,10 +67,8 @@ export function emailSubject(content: ProgressContent): string {
 type CounterStatus = Extract<EntryStatus, "concluido" | "em_validacao" | "em_andamento" | "bloqueado">;
 
 const COLOR = {
-  page: "#efeeea",
-  card: "#ffffff",
   head: "#111110",
-  headText: "#f97316", // the GeoCloud orange (its brand-500), for the title and the period
+  title: "#c45410",
   ink: "#1c1c1b",
   muted: "#5f5e59",
   rule: "#e4e3dd",
@@ -274,16 +272,13 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
 
   const rows: string[] = [];
 
-  // Title and period.
+  // Keep the header in one unfilled cell so Outlook can paste it on either theme.
   rows.push(
     row(
       cell(
-        `padding:24px ${PAD}px 22px ${PAD}px;background-color:${COLOR.head};`,
-        full(
-          row(cell(font(26, 32, COLOR.headText, "font-weight:bold;"), "<b>GeoCloud: andamento</b>")) +
-            (range ? row(cell(font(14, 20, COLOR.headText, "padding-top:4px;"), `Período: ${escapeHtml(range)}`)) : "")
-        ),
-        `bgcolor="${COLOR.head}"`
+        `padding:0 ${PAD}px;${font(14, 22, COLOR.title)}`,
+        `<b style="font-size:24px;line-height:32px;">GeoCloud: andamento</b>` +
+          (range ? `<br>Período: ${escapeHtml(range)}` : "")
       )
     )
   );
@@ -378,8 +373,8 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(subject)}</title>`,
     "</head>",
-    `<body style="margin:0;padding:0;background-color:${COLOR.page};">`,
-    table(`width="100%" bgcolor="${COLOR.page}" style="width:100%;background-color:${COLOR.page};"`, row(cell("padding:24px 8px;", table(`width="${CARD_WIDTH}" bgcolor="${COLOR.card}" style="width:${CARD_WIDTH}px;max-width:${CARD_WIDTH}px;background-color:${COLOR.card};"`, rows.join("\n")), 'align="center"'))),
+    '<body style="margin:0;padding:0;">',
+    table(`width="${CARD_WIDTH}" align="center" style="width:${CARD_WIDTH}px;max-width:100%;"`, rows.join("\n")),
     "</body>",
     "</html>",
     "",

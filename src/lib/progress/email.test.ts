@@ -252,7 +252,7 @@ test("the layout is tables with inline styles only: no classes, style blocks, fl
   assert.deepEqual([...tags].filter((t) => !allowed.has(t)), []);
 });
 
-test("every table is a plain layout table, and the card is 600 wide on a white background", () => {
+test("the message starts with an unfilled title and period on the same layout table", () => {
   const out = html();
   const tables = [...out.matchAll(/<table\b[^>]*>/gi)].map((m) => m[0]);
   assert.ok(tables.length > 5);
@@ -262,7 +262,11 @@ test("every table is a plain layout table, and the card is 600 wide on a white b
     assert.match(t, /cellspacing="0"/);
     assert.match(t, /border="0"/);
   }
-  assert.ok(tables.some((t) => /width="600"/.test(t) && /bgcolor="#ffffff"/.test(t)));
+  assert.match(tables[0], /width="600"/);
+  const header = out.slice(out.indexOf("<body "), out.indexOf("</tr>") + 5);
+  assert.doesNotMatch(header, /bgcolor|background|<img\b/);
+  assert.equal([...header.matchAll(/<table\b/g)].length, 1);
+  assert.match(header, /<b style="[^"]+">GeoCloud: andamento<\/b><br>Período: 28\/09 a 29\/09<\/td>/);
   assert.match(out, /font-family:'Segoe UI',Arial/);
   assert.match(out, /<html lang="pt-BR"/);
 });
@@ -684,13 +688,12 @@ test("the new e-mail is still tables with inline styles only, and stable", () =>
 const digest = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 16);
 const withFronts = (fronts = frontsFor(2)) => rich({ usage: usageFor(2, { label: "Exemplo - Uso de IA", fronts }) });
 
-test("a report without fronts makes the very same e-mail it made before, HTML and text", () => {
-  // Hashes of the e-mail as it was before the fronts existed; sent reports must keep it byte for byte.
+test("a report without fronts keeps its layout and text with the updated header", () => {
   const options: EmailOptions = { visualUrl: "https://example.invalid/v.png", shotUrls: [], roadsUrl: "https://example.invalid/resumo" };
   const before: [ProgressContent, string, string][] = [
-    [sampleContent(1), "5e167773588e7289", "47ca31a8c18fbaa6"],
-    [sampleContent(7), "8ce7da3f2f17d343", "63bad917f03da4e8"],
-    [sampleContent(3, { usage: usageFor(3, { products: ["Alfa", "Beta"], label: "Exemplo - AI usage" }) }), "ec3da7ad5e54caf5", "b8284b3b28ef3ec1"],
+    [sampleContent(1), "10ad6267e2289b04", "47ca31a8c18fbaa6"],
+    [sampleContent(7), "89897c1bcc51f56e", "63bad917f03da4e8"],
+    [sampleContent(3, { usage: usageFor(3, { products: ["Alfa", "Beta"], label: "Exemplo - AI usage" }) }), "c94e5f3df8c32135", "b8284b3b28ef3ec1"],
   ];
   for (const [content, h, t] of before) {
     const built = buildEmail(content, options);
