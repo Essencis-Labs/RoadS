@@ -3,7 +3,7 @@
 // preview, its "copy" button and the CLI all print the very same thing.
 //
 // The HTML must survive Outlook on the desktop (the Word engine) and a paste into a new message:
-// tables only, inline styles, `bgcolor`/`width` attributes, 600 px, no classes, no <style>, no flex or
+// tables only, inline styles, `bgcolor`/`width` attributes, the full width of the reader's window, no classes, no <style>, no flex or
 // grid. Rounded corners are a bonus that Outlook ignores. Every piece of text is escaped; the only
 // links are https ones.
 import { STATUS_LABEL } from "../progress-report.ts";
@@ -11,7 +11,7 @@ import type { EmailBuild, EmailOptions, EntryStatus, ProgressContent, ProgressEn
 import { amountLabel, openTitles, partsLabel, sprintChips } from "./report-view.ts";
 import type { SprintChips } from "./report-view.ts";
 import { placeShots, visibleOf, type PlacedShot } from "./shot-place.ts";
-import { joinNames, visualAlt, visualModel, visualSize, windowDays } from "./visual.ts";
+import { joinNames, visualAlt, visualModel, windowDays } from "./visual.ts";
 import type { VisualFronts } from "./visual.ts";
 
 /* ---------- escaping and URLs ---------- */
@@ -85,9 +85,7 @@ const CHIP: Record<CounterStatus, { bg: string; fg: string }> = {
 const SECTION_COLOR = { ...Object.fromEntries(Object.entries(CHIP).map(([k, v]) => [k, v.bg])) } as Record<CounterStatus, string>;
 
 const FONT = "'Segoe UI',Arial,Helvetica,sans-serif";
-const CARD_WIDTH = 600;
 const PAD = 28;
-const SHOT_WIDTH = CARD_WIDTH - 2 * PAD;
 
 /* ---------- HTML pieces (tables, inline styles) ---------- */
 
@@ -181,10 +179,10 @@ function shotBlock(src: string, caption: string, top: number, before: string | n
   if (before) {
     out.push(
       padded(top, 0, full(row(cell(font(12, 16, COLOR.muted, "font-weight:bold;"), "antes")))),
-      padded(4, 0, picture(before, SHOT_WIDTH, null, caption ? `Antes: ${caption}` : "Tela do GeoCloud antes da mudança"))
+      padded(4, 0, picture(before, caption ? `Antes: ${caption}` : "Tela do GeoCloud antes da mudança"))
     );
   }
-  out.push(padded(before ? 10 : top, 0, picture(src, SHOT_WIDTH, null, caption || "Tela do GeoCloud")));
+  out.push(padded(before ? 10 : top, 0, picture(src, caption || "Tela do GeoCloud")));
   if (caption) out.push(padded(6, 0, full(row(cell(font(13, 19, COLOR.muted), body(caption))))));
   return out;
 }
@@ -193,10 +191,11 @@ function bulletBlock(inner: string): string {
   return padded(10, 0, full(row(cell(font(15, 22, COLOR.ink, "width:14px;"), "&bull;", 'width="14" valign="top"'), cell(font(15, 22, COLOR.ink), inner, 'valign="top"'))));
 }
 
-function picture(src: string, width: number, height: number | null, alt: string): string {
-  const size = `width="${width}"${height ? ` height="${height}"` : ""}`;
-  const style = `display:block;width:100%;max-width:${width}px;height:auto;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;`;
-  return `<img src="${escapeHtml(src)}" ${size} alt="${escapeHtml(alt)}" border="0" style="${style}">`;
+// A picture fills the width of its cell, whatever the window: the prints are taken 1440 px wide and the
+// Claude picture is drawn 1200 px wide, so they stay sharp when a wide window stretches them.
+function picture(src: string, alt: string): string {
+  const style = "display:block;width:100%;height:auto;border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic;";
+  return `<img src="${escapeHtml(src)}" width="100%" alt="${escapeHtml(alt)}" border="0" style="${style}">`;
 }
 
 /* ---------- the three groups of numbers ---------- */
@@ -268,7 +267,6 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
   // How the reader signs in the first time; pushed with the draft, so no account is ever in the code.
   const signIn = content.access && clean(content.access.account) && content.access.password ? { account: clean(content.access.account), password: content.access.password } : null;
   const roadsLink = safeLink(options.roadsUrl);
-  const size = visualSize(content);
 
   const rows: string[] = [];
 
@@ -331,7 +329,7 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
       row(
         cell(
           `padding:0;font-size:0;line-height:0;background-color:${COLOR.head};`,
-          picture(visualSrc, CARD_WIDTH, Math.round((size.height * CARD_WIDTH) / size.width), visualAlt(content)),
+          picture(visualSrc, visualAlt(content)),
           `bgcolor="${COLOR.head}"`
         )
       )
@@ -374,7 +372,7 @@ export function buildEmail(content: ProgressContent, options: EmailOptions): Ema
     `<title>${escapeHtml(subject)}</title>`,
     "</head>",
     '<body style="margin:0;padding:0;">',
-    table(`width="${CARD_WIDTH}" align="center" style="width:${CARD_WIDTH}px;max-width:100%;"`, rows.join("\n")),
+    table('width="100%" style="width:100%;"', rows.join("\n")),
     "</body>",
     "</html>",
     "",

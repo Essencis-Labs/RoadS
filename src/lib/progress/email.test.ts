@@ -262,7 +262,9 @@ test("the message starts with an unfilled title and period on the same layout ta
     assert.match(t, /cellspacing="0"/);
     assert.match(t, /border="0"/);
   }
-  assert.match(tables[0], /width="600"/);
+  // The message fills the reader's window: no fixed card width.
+  assert.match(tables[0], /width="100%"/);
+  assert.doesNotMatch(out, /width="600"|max-width:600px/);
   const header = out.slice(out.indexOf("<body "), out.indexOf("</tr>") + 5);
   assert.doesNotMatch(header, /bgcolor|background|<img\b/);
   assert.equal([...header.matchAll(/<table\b/g)].length, 1);
@@ -362,7 +364,7 @@ test("a print with a before shows both open: the before above with the label 'an
   assert.ok(at(out, `src="${shotUrl(1)}"`) < at(out, ">Legenda do print 1<") && at(out, ">Legenda do print 1<") < at(out, "Entrega de teste 2"));
   // Both pictures have the print's width and a filled alt that tells them apart.
   const before = out.match(new RegExp(`<img src="${literal(beforeUrl(1))}"[^>]*>`))?.[0] ?? "";
-  assert.match(before, /width="544"/);
+  assert.match(before, /width="100%"/);
   assert.match(before, /alt="Antes: Legenda do print 1"/);
   assert.match(out, new RegExp(`<img src="${literal(shotUrl(1))}"[^>]*alt="Legenda do print 1"`));
   // The caption is said once, under the print.
@@ -421,15 +423,18 @@ test("a print without a link, or a report without prints, leaves no hole", () =>
   assert.match(unnamed, /alt="[^"]+"/);
 });
 
-test("the Claude picture is 600 wide with a descriptive alt, then three numbers in plain text for when images are blocked", () => {
+test("the Claude picture spans the message with a descriptive alt, then three numbers in plain text for when images are blocked", () => {
   const usage = usageFor(2);
   usage.totals = { ...usage.totals, sessions: 12, messages: 1234 };
   const content = rich({ usage });
   const out = html(content);
   const size = visualSize(content);
   const tag = (out.match(/<img\b[^>]*visual\.png"[^>]*>/) ?? [""])[0];
-  assert.match(tag, /\swidth="600"/);
-  assert.match(tag, new RegExp(`\\sheight="${Math.round((size.height * 600) / size.width)}"`));
+  // The picture spans the whole message width and keeps its proportions.
+  assert.match(tag, /\swidth="100%"/);
+  assert.match(tag, /width:100%;height:auto;/);
+  assert.doesNotMatch(tag, /\sheight="|max-width:\d+px/);
+  assert.ok(size.width >= 1200); // drawn wide enough not to blur when stretched
   assert.ok(tag.includes(`alt="${escapeHtml(visualAlt(content))}"`));
   const after = out.slice(out.indexOf(tag) + tag.length);
   assert.match(after, />12<[\s\S]*?>sessões</);
@@ -688,12 +693,12 @@ test("the new e-mail is still tables with inline styles only, and stable", () =>
 const digest = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 16);
 const withFronts = (fronts = frontsFor(2)) => rich({ usage: usageFor(2, { label: "Exemplo - Uso de IA", fronts }) });
 
-test("a report without fronts keeps its layout and text with the updated header", () => {
+test("a report without fronts keeps its text, in the full-width layout", () => {
   const options: EmailOptions = { visualUrl: "https://example.invalid/v.png", shotUrls: [], roadsUrl: "https://example.invalid/resumo" };
   const before: [ProgressContent, string, string][] = [
-    [sampleContent(1), "10ad6267e2289b04", "47ca31a8c18fbaa6"],
-    [sampleContent(7), "89897c1bcc51f56e", "63bad917f03da4e8"],
-    [sampleContent(3, { usage: usageFor(3, { products: ["Alfa", "Beta"], label: "Exemplo - AI usage" }) }), "c94e5f3df8c32135", "b8284b3b28ef3ec1"],
+    [sampleContent(1), "8be3f90ba019c30e", "47ca31a8c18fbaa6"],
+    [sampleContent(7), "e6986f2b763d59a2", "63bad917f03da4e8"],
+    [sampleContent(3, { usage: usageFor(3, { products: ["Alfa", "Beta"], label: "Exemplo - AI usage" }) }), "6ca6893cc60066fb", "b8284b3b28ef3ec1"],
   ];
   for (const [content, h, t] of before) {
     const built = buildEmail(content, options);
@@ -706,8 +711,7 @@ test("with fronts, the three numbers under the picture are messages and the two 
   const content = withFronts();
   const out = html(content);
   const tag = (out.match(/<img\b[^>]*visual\.png"[^>]*>/) ?? [""])[0];
-  const size = visualSize(content);
-  assert.match(tag, new RegExp(`\\sheight="${Math.round((size.height * 600) / size.width)}"`));
+  assert.match(tag, /\swidth="100%"/);
   const after = out.slice(out.indexOf(tag) + tag.length);
   assert.match(after, />3.000<[\s\S]*?>60k<[\s\S]*?>9M<[\s\S]*?>mensagens<[\s\S]*?>tokens de entrada<[\s\S]*?>tokens de saída</);
   assert.doesNotMatch(after, /sessões|entregas concluídas/);

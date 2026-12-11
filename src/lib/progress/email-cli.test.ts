@@ -60,7 +60,7 @@ test("with --confirm it writes the e-mail, the pictures embedded so the file wor
     assert.equal(result.code, 0, result.stderr);
     const html = readFileSync(out, "utf8");
     assert.match(html, /^<!DOCTYPE html>/);
-    assert.match(html, /<img src="data:image\/png;base64,iVBOR[A-Za-z0-9+/=]+" width="600"/); // the Claude picture
+    assert.match(html, /<img src="data:image\/png;base64,iVBOR[A-Za-z0-9+/=]+" width="100%"/); // the Claude picture
     assert.match(html, /<img src="data:image\/jpeg;base64,AAECAwQF"/); // the print
     assert.ok(html.includes("Duas entregas de teste ficaram prontas"));
     assert.ok(html.includes('href="https://roads-psi.vercel.app/resumo"'));
