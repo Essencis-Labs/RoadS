@@ -597,3 +597,28 @@ test("a converted delivery counts its three boxes and its open sub-issue, 1 of 4
   // The ticks are still dated by the body's history, sub-issues or not.
   assert.deepEqual(gh.historyAsked.flat().sort((a, b) => a - b), [30, 40]);
 });
+
+const prListed = (n: number, title: string, mergedAt: string | null) => ({ ...rest(n), title, state: mergedAt ? "closed" : "open", pull_request: { merged_at: mergedAt }, user: { login: "dev-a" } });
+
+test("a PR merged in the window brings the quiet issues its title cites, and no PR, old merge or open PR does", async () => {
+  const gh = treeGithub({
+    listed: [
+      prListed(401, "#410: Tela de cadastro", "2026-03-10T12:00:00Z"),
+      prListed(402, "Ajuste antigo (#411)", "2026-03-08T12:00:00Z"), // merged before the window
+      prListed(403, "#412 S1: rascunho", null), // never merged
+      prListed(404, "#404 #405 #401 ab#413 acme/app#414 #499: mistura (#410)", "2026-03-10T13:00:00Z"), // 499 exists nowhere,
+    ],
+    rest: {
+      405: { ...oldIssue(405), pull_request: { merged_at: null } }, // a PR, not an issue
+      410: oldIssue(410),
+      411: oldIssue(411),
+      412: oldIssue(412),
+      413: oldIssue(413),
+      414: oldIssue(414),
+    },
+  });
+  const { data } = await factsOf(gh);
+  assert.deepEqual(data.issues.map((i) => i.number).sort((a, b) => a - b), [410]);
+  assert.deepEqual([...gh.gets].sort((a, b) => a - b), [405, 410, 499]); // the PR itself and listed PRs are never fetched as issues; a missing one is skipped
+  assert.ok(gh.reads.includes(410)); // its timeline is read like any other issue's
+});

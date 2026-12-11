@@ -13,6 +13,8 @@ const PER_PAGE = 100;
 const MAX_PAGES = 50;
 const PROJECT_NUMBER = 7;
 const PARALLEL = 4;
+/** An issue number cited in a PR title: `#N` not glued to a word or to a `owner/repo` before it. */
+const CITED_ISSUE = /(?<![\w/])#(\d+)\b/g;
 const PR_CHUNK = 20;
 
 /**
@@ -504,6 +506,28 @@ export async function collectGithubData(
     if (item.pull_request) prNumbers.add(item.number);
     else issues.set(item.number, issueFromRest(item, repository));
   }
+
+  // An issue nobody edited in the window still has news when a PR citing it was merged in the window: its number in
+  // the PR's title (`#N`, not `x#N` nor `repo#N`) brings it in, and its timeline then ties the PR as for any issue.
+  const from = Date.parse(window.start);
+  const to = Date.parse(window.end);
+  const cited = new Set<number>();
+  for (const item of listed) {
+    const mergedAt = (item.pull_request as { merged_at?: string | null } | undefined)?.merged_at;
+    if (!mergedAt || Date.parse(mergedAt) < from || Date.parse(mergedAt) > to) continue;
+    for (const m of (item.title ?? "").matchAll(CITED_ISSUE)) {
+      const n = Number(m[1]);
+      if (n !== item.number && !issues.has(n) && !prNumbers.has(n)) cited.add(n);
+    }
+  }
+  await mapPool([...cited].sort((a, b) => a - b), PARALLEL, async (n) => {
+    // A title can cite a number that is no issue here (a typo, another repository's): that one is skipped, not fatal.
+    const one = await client.get<RestIssue>(`/repos/${repository}/issues/${n}`).catch((e: unknown) => {
+      if (e instanceof GithubError && e.kind === "not_found") return null;
+      throw e;
+    });
+    if (one && !one.pull_request) issues.set(one.number, issueFromRest(one, repository));
+  });
 
   const projectItems = await scanProject(client, owner);
   // A sprint issue nobody touched in the window still belongs in the report: it is "proximo".
