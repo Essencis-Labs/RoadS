@@ -553,6 +553,8 @@ test("a PR whose title opens with the issue number delivers it, and a number tha
       pr(2220, { title: "G - 9.9 S2 · parte da tela (#1220)" }),
       pr(2230, { title: "Substitui a #2299 · ajuste da tela" }),
       pr(2240, { title: "acme/other#1210 e ab#1220 não contam" }),
+      pr(2250, { title: "Promoção development → main: #1210, #1220 e mais", mergedAt: "2026-03-10T11:00:00-03:00" }),
+      pr(2260, { title: "feat(tela): segunda parte (#1220 S2)" }),
     ],
   });
   assert.deepEqual(out.entries.map((e) => e.issue).sort(), [1210, 1220]);
@@ -560,6 +562,8 @@ test("a PR whose title opens with the issue number delivers it, and a number tha
   assert.ok(orphans.includes("PR #2230"));
   assert.ok(orphans.includes("PR #2240"));
   assert.ok(!orphans.includes("PR #2210"));
+  assert.ok(orphans.includes("PR #2250")); // a list of numbers in a promotion title delivers none of them
+  assert.ok(!orphans.includes("PR #2260"));
 });
 
 test("a PR that GitHub says closes the issue delivers it even without a number in its title", () => {
