@@ -224,7 +224,8 @@ export function formatSaoPaulo(at: string): string {
 /** An epic only groups deliveries: the label is the repository's own `type:epic`. */
 export const isEpic = (issue: { labels: string[] }): boolean => issue.labels.some((l) => l.trim().toLowerCase() === "type:epic");
 
-const TITLE_REF = /\(#(\d+)\)/g;
+/** An issue number in a PR title, "(#N)" or "#N:" alike: `#N` not glued to a word or to an `owner/repo` before it. */
+const TITLE_REF = /(?<![\w/])#(\d+)\b/g;
 const TEST_SYNC =
   /\b(?:teste|test)\b[^\n]{0,24}\b(?:sync|sincroniza\w*)\b|\b(?:sync|sincroniza\w*)\b[^\n]{0,24}\b(?:teste|test)\b/i;
 const INTERNAL_LABELS = new Set(["test", "tests", "testing", "type:test", "chore", "type:chore", "infra", "type:infra", "ci"]);
@@ -296,13 +297,15 @@ export function buildFacts(input: FactsInput): ProgressFacts {
   }
   const timelineOf = new Map(input.timelines.map((t) => [t.issue, t]));
 
-  // PR -> issue links: "(#N)" in the title, a closing reference GitHub knows, or a PR the issue's timeline
-  // says closed it. A PR that merely mentions an issue elsewhere (its body, a comment) delivers nothing.
+  // PR -> issue links: an issue's "#N" in the title, a closing reference GitHub knows, or a PR the issue's timeline
+  // says closed it. A PR that merely mentions an issue elsewhere (its body, a comment) delivers nothing, and a
+  // title's "#N" that is no issue of this repository (another PR, a typo) links nothing.
+  const knownIssues = new Set(input.issues.map((i) => i.number));
   const prsOfIssue = new Map<number, GhPr[]>();
   const prHasIssue = new Set<number>();
   const prTargets = new Map<number, Set<number>>();
   for (const p of input.prs) {
-    const targets = new Set<number>([...p.title.matchAll(TITLE_REF)].map((m) => Number(m[1])).concat(p.closing));
+    const targets = new Set<number>([...p.title.matchAll(TITLE_REF)].map((m) => Number(m[1])).filter((n) => knownIssues.has(n)).concat(p.closing));
     for (const t of input.timelines) if (t.closers.includes(p.number)) targets.add(t.issue);
     targets.delete(p.number);
     prTargets.set(p.number, targets);

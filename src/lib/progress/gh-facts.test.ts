@@ -545,6 +545,23 @@ test("a PR that only mentions an issue in passing does not deliver it", () => {
   assert.deepEqual(out.delivered, { issues: 0, parts: 0 });
 });
 
+test("a PR whose title opens with the issue number delivers it, and a number that is no issue links nothing", () => {
+  const out = facts({
+    issues: [issue(1210, { createdAt: OLD }), issue(1220, { createdAt: OLD })],
+    prs: [
+      pr(2210, { title: "#1210 S1: primeira parte da tela" }),
+      pr(2220, { title: "G - 9.9 S2 · parte da tela (#1220)" }),
+      pr(2230, { title: "Substitui a #2299 · ajuste da tela" }),
+      pr(2240, { title: "acme/other#1210 e ab#1220 não contam" }),
+    ],
+  });
+  assert.deepEqual(out.entries.map((e) => e.issue).sort(), [1210, 1220]);
+  const orphans = out.internal.items.map((i) => i.ref);
+  assert.ok(orphans.includes("PR #2230"));
+  assert.ok(orphans.includes("PR #2240"));
+  assert.ok(!orphans.includes("PR #2210"));
+});
+
 test("a PR that GitHub says closes the issue delivers it even without a number in its title", () => {
   const out = facts({
     issues: [issue(1200, { state: "closed", stateReason: "completed", closedAt: "2026-03-09T13:00:00-03:00" })],
