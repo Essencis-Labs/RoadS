@@ -532,6 +532,7 @@ export function buildFacts(input: FactsInput): ProgressFacts {
 
   const entries: FactEntry[] = [];
   const internal: InternalItem[] = [];
+  const coverNumbers = new Set(covers.map((c) => c.number));
   const ignored = { backlog: 0, quiet: 0, settled: 0, children: 0, cut: input.issues.filter(incomplete).length, epics: 0, covers: covers.length };
 
   for (const issue of [...input.issues].sort(byNumber)) {
@@ -543,7 +544,10 @@ export function buildFacts(input: FactsInput): ProgressFacts {
       ignored.children++;
       continue;
     }
-    if (developingNumbers.has(issue.number)) continue; // on the sprint: part of the sprint block, not a delivery
+    // On the sprint it is part of the sprint block, not a delivery, while it has parts left. A cover with nothing left
+    // is no longer counted there: it is reported like any delivery when it had work in the window.
+    const finishedCover = coverNumbers.has(issue.number) && coverFact(issue).parts.remaining === 0;
+    if (developingNumbers.has(issue.number) && !finishedCover) continue;
     const epics = ancestorsOf(issue) ?? []; // closest first; all of them are epics
     const { family, prs, commits, history } = gathered(issue.number);
     const closedParts = family.filter(deliveredPart);
@@ -567,6 +571,10 @@ export function buildFacts(input: FactsInput): ProgressFacts {
       ...prs.flatMap((p) => [p.createdAt, p.closedAt, p.mergedAt, ...p.commits.map((c) => c.at)]),
     ];
     const active = activity.some(inWindow);
+    if (finishedCover && !active) {
+      ignored.quiet++;
+      continue;
+    }
 
     const sliced = (parts.boxed?.boxes ?? []).some((b) => SLICE_BOX.test(b.text));
     const reason = internalReason(issue, atEnd, prs, epics, family.length > 0 || sliced);

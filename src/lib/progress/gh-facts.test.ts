@@ -566,6 +566,24 @@ test("a PR whose title opens with the issue number delivers it, and a number tha
   assert.ok(!orphans.includes("PR #2260"));
 });
 
+test("a sprint item with every box ticked and work in the window is a delivery; one quiet since stays out", () => {
+  const done = criteria("- [x] S1. Primeira parte.", "- [x] S2. Segunda parte.");
+  const out = facts({
+    issues: [
+      issue(1250, { createdAt: OLD, body: done }),
+      issue(1260, { createdAt: OLD, body: done }),
+      issue(1270, { createdAt: OLD, body: criteria("- [x] S1. Primeira parte.", "- [ ] S2. Segunda parte.") }),
+    ],
+    prs: [pr(2250, { title: "#1250 S2: segunda parte" }), pr(2270, { title: "#1270 S1: primeira parte" })],
+    projectItems: [board(1250, "Development"), board(1260, "Development"), board(1270, "Development")],
+    timelines: [timeline(1250), timeline(1260), timeline(1270)],
+  });
+  // 1250 has nothing left and was worked on: it is reported. 1260 has nothing left and no news: out.
+  // 1270 still has a part to do: it stays a cover of the sprint, as before.
+  assert.deepEqual(out.entries.filter((e) => !e.hidden).map((e) => e.issue), [1250]);
+  assert.deepEqual(out.sprint.epics.map((c) => c.issue), [1270]);
+});
+
 test("a PR that GitHub says closes the issue delivers it even without a number in its title", () => {
   const out = facts({
     issues: [issue(1200, { state: "closed", stateReason: "completed", closedAt: "2026-03-09T13:00:00-03:00" })],
