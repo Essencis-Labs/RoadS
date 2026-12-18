@@ -33,6 +33,28 @@ export const CONTROLS = {
   dueInDays: (n: number) => `in ${n} day${n === 1 ? "" : "s"}`,
   renewsOn: (date: string) => `renews ${date}`,
 
+  // forecast spend (fixed subscriptions in force, month by month)
+  inForce: "Fixed subscriptions in force",
+  inForceHint: "Active or to register. Inactive ones and one-off charges are left out.",
+  forecast: "Forecast spend by month",
+  forecastHint: (from: string, to: string) => `From ${from} to ${to}. Scroll sideways to see every month.`,
+  validity: "Validity",
+  chargeDay: "Charge day / next charge",
+  toConfirm: "to be confirmed",
+  totalsExcludeToConfirm: (n: number) =>
+    `Totals exclude the ${n} item${n === 1 ? "" : "s"} marked "to be confirmed" (price or date still unknown).`,
+  monthTotal: "Total",
+  windowTotal: "Window total",
+  noneInForce: "No subscription in force.",
+  validityAiCredits: "Paid AI credits stopped on 18/12/2026: kept at R$ 0",
+  validityToRegister: (date: string | null) => (date ? `To register, first charge on ${date}` : "To register, date to be confirmed"),
+  validityMonthlyNext: (date: string) => `Active, next charge on ${date}`,
+  validityMonthly: "Active, charged every month",
+  validityAnnualRenews: (date: string) => `Annual, renews on ${date}`,
+  validityAnnualNoDate: "Annual, renewal date to be confirmed",
+  dayOfMonth: (n: number) => `Day ${n}`,
+  monthShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+
   // list + form
   subscriptions: "Subscriptions",
   add: "Add subscription",

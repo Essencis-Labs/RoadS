@@ -30,6 +30,7 @@ import {
   type SubscriptionInput,
 } from "@/lib/controls/subscription";
 import { CategoryDonut, ServiceBars } from "@/components/ControlsCharts";
+import { ControlsForecast } from "@/components/ControlsForecast";
 import { cardSwatch, statusChip } from "@/lib/controls/palette";
 import { ACTION } from "@/lib/text/common";
 import { CONTROLS, CYCLE_LABEL, STATUS_LABEL } from "@/lib/text/controls";
@@ -802,6 +803,9 @@ export function ControlS({ initialVaultReady }: { initialVaultReady: boolean }) 
         )}
       </section>
       </div>
+
+      {/* Forecast spend: the subscriptions in force and the month-by-month projection */}
+      <ControlsForecast subs={subs} today={today} />
 
       {/* List */}
       <section className={panel}>
